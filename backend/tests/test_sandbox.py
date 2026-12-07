@@ -8,7 +8,6 @@ Unit tests use a fake `docker` executable, so they need no daemon. Tests marked
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -23,10 +22,10 @@ from bigoh.sandbox.base import check_relpath
 from bigoh.sandbox.docker import SANDBOX_FLAGS
 from bigoh.trace.models import TraceSet
 from bigoh.trace.stage import TraceError, build_job, parse_output, trace_lesson
+from tests.sandbox_support import IMAGE, docker
 
 FIXTURES = Path(__file__).parent / "fixtures"
 LESSONS = sorted((FIXTURES / "lessons").glob("*.json"))
-IMAGE = os.environ.get("BIGOH_TEST_IMAGE", "bigoh-worker:latest")
 
 FAKE_DOCKER = r'''#!{python}
 """Fake docker CLI: logs argv; `run` acts out a container per the mode file.
@@ -227,22 +226,6 @@ def test_trace_stage_reports_sandbox_failures(result: SandboxResult, match: str)
 
 # ---------------------------------------------------------------- real containers
 
-
-def _docker_ready() -> str | None:
-    if shutil.which("docker") is None:
-        return "docker CLI not installed"
-    try:
-        subprocess.run(["docker", "info"], capture_output=True, check=True, timeout=10)
-    except (subprocess.SubprocessError, OSError):
-        return "docker daemon not running"
-    probe = subprocess.run(["docker", "image", "inspect", IMAGE], capture_output=True, check=False)
-    if probe.returncode != 0:
-        return f"image {IMAGE} not built (docker build -f worker.Dockerfile -t {IMAGE} .)"
-    return None
-
-
-_SKIP = _docker_ready() if os.environ.get("BIGOH_SKIP_DOCKER") is None else "BIGOH_SKIP_DOCKER"
-docker = pytest.mark.skipif(_SKIP is not None, reason=_SKIP or "")
 
 PROBE = r"""
 import json, os, socket, sys

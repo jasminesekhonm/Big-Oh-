@@ -10,7 +10,7 @@ import typer
 from bigoh.compose.stub import scene_class_name, write_scene
 from bigoh.config import settings
 from bigoh.lesson import Lesson
-from bigoh.render import Quality, RenderError, render_demo, render_scene
+from bigoh.render import QUALITIES, Quality, RenderError, render_demo, render_lesson, render_scene
 from bigoh.sandbox import SandboxError, get_runner
 from bigoh.trace.stage import TraceError, trace_lesson
 from bigoh.visuals.demos import DEMOS
@@ -52,29 +52,47 @@ def render(
     quality: Annotated[str, typer.Option("--quality", "-q")] = "low",
     last_frame: Annotated[bool, typer.Option("--last-frame", "-s")] = False,
     out: Annotated[Path, typer.Option(help="Job directory")] = Path(".bigoh/render"),
+    local: Annotated[
+        bool,
+        typer.Option(help="Render on this machine instead of the sandbox (reviewed fixtures only)"),
+    ] = False,
+    image: Annotated[str | None, typer.Option(help="Sandbox image")] = None,
 ) -> None:
     """Compose a lesson and its traces into scene.py and render it. No LLM, no network."""
-    if quality not in ("low", "medium", "high"):
-        raise typer.BadParameter("quality must be low, medium or high")
+    if quality not in QUALITIES:
+        raise typer.BadParameter(f"quality must be one of {', '.join(QUALITIES)}")
     q: Quality = quality  # pyright: ignore[reportAssignmentType]
     parsed = Lesson.model_validate_json(lesson.read_text())
     traces = traces or _sibling(lesson, "traces")
     assert traces is not None  # _sibling raises when a required file is missing
     problem = problem or _sibling(lesson, "problems", required=False)
     job = out / f"{parsed.problem_id:04d}"
-    scene = write_scene(
-        job, problem_id=parsed.problem_id, lesson=lesson, traces=traces, problem=problem
-    )
     try:
-        path = render_scene(
-            scene,
-            scene_class_name(parsed.problem_id),
-            job / "media",
-            quality=q,
-            last_frame=last_frame,
-            sections=not last_frame,
-        )
-    except RenderError as e:
+        if local:
+            scene = write_scene(
+                job, problem_id=parsed.problem_id, lesson=lesson, traces=traces, problem=problem
+            )
+            path = render_scene(
+                scene,
+                scene_class_name(parsed.problem_id),
+                job / "media",
+                quality=q,
+                last_frame=last_frame,
+                sections=not last_frame,
+            )
+        else:
+            path = render_lesson(
+                problem_id=parsed.problem_id,
+                lesson_json=lesson.read_text(),
+                traces_json=traces.read_text(),
+                problem_json=problem.read_text() if problem is not None else None,
+                out_dir=job,
+                runner=get_runner(),
+                image=image or settings().sandbox_image,
+                quality=q,
+                last_frame=last_frame,
+            )
+    except (RenderError, SandboxError) as e:
         typer.echo(str(e), err=True)
         raise typer.Exit(1) from e
     typer.echo(path)
