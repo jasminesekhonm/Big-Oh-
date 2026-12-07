@@ -10,11 +10,18 @@ in that frame. A snapshot is the state *before* the event's line runs.
 Consecutive line events whose snapshots are equal are merged into one step that
 keeps the *last* line: the line whose execution causes the next change.
 Call and return events always stay separate steps (recursion structure).
+
+Sandbox entry point: the trace stage copies this one file into the job
+directory and runs `python -I -B recorder.py job.json out/traces.json`.
+job.json is {"example": {...}, "approaches": [{"approach", "entry", "code",
+"bind_vars"}, ...]}; the output is {"traces": [<record() dict + approach,
+entry>, ...]}. Everything in it is untrusted until the host validates it.
 """
 
 from __future__ import annotations
 
 import copy
+import json
 import math
 import sys
 from collections.abc import Iterable
@@ -160,3 +167,28 @@ def merge(raw: list[dict[str, Any]]) -> list[dict[str, Any]]:
             }
         )
     return steps
+
+
+def run_job(job: dict[str, Any]) -> dict[str, Any]:
+    """Trace every approach of a job (see module docstring) in this process."""
+    traces: list[dict[str, Any]] = []
+    for a in job["approaches"]:
+        raw = record(a["code"], a["entry"], job["example"], a["bind_vars"])
+        traces.append({"approach": a["approach"], "entry": a["entry"], **raw})
+    return {"traces": traces}
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 3:
+        print("usage: recorder.py JOB_JSON OUT_JSON", file=sys.stderr)
+        return 2
+    with open(argv[1], encoding="utf-8") as f:
+        job = json.load(f)
+    out = run_job(job)
+    with open(argv[2], "w", encoding="utf-8") as f:
+        json.dump(out, f, separators=(",", ":"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

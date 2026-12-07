@@ -3,7 +3,8 @@
     uv run python tests/fixtures/make_traces.py
 
 Runs the recorder in-process. That is acceptable ONLY because fixture lessons
-are hand-written and reviewed; lesson code from the LLM is traced in the sandbox.
+are hand-written and reviewed; lesson code from the LLM is traced in the sandbox
+(`bigoh trace`, which builds the same job and validates the same way).
 """
 
 from __future__ import annotations
@@ -12,20 +13,15 @@ import json
 from pathlib import Path
 
 from bigoh.lesson import Lesson
-from bigoh.lesson.code import entry_method
-from bigoh.trace.models import Trace, TraceSet
-from bigoh.trace.recorder import record
+from bigoh.trace.models import TraceSet
+from bigoh.trace.recorder import run_job
+from bigoh.trace.stage import build_job, parse_output
 
 HERE = Path(__file__).parent
 
 
 def trace_lesson(lesson: Lesson) -> TraceSet:
-    traces: list[Trace] = []
-    for n, approach in enumerate(lesson.approaches):
-        entry = entry_method(approach.code, list(lesson.example))
-        raw = record(approach.code, entry, lesson.example, [b.var for b in approach.bindings])
-        traces.append(Trace.model_validate({"approach": n, "entry": entry, **raw}))
-    return TraceSet(problem_id=lesson.problem_id, traces=traces)
+    return parse_output(lesson, run_job(build_job(lesson)))
 
 
 def main() -> None:
