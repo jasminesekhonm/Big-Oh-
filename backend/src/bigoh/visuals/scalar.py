@@ -20,6 +20,7 @@ class ScalarView(VGroup):
         self.label_text = (
             mono(label, size=theme.TEXT_LABEL) if mono_label else sans(label, color=theme.INK)
         )
+        self._label_h = self.label_text.height  # to measure a later scale() by the composer
         self.value_text = self._make_value(value)
         self.box = self._make_box(self.value_text)
         self.box.next_to(self.label_text, RIGHT, buff=0.25)
@@ -61,13 +62,19 @@ class ScalarView(VGroup):
             .set_stroke(theme.OUTLINE, width=theme.STROKE)
         )
 
+    @property
+    def zoom(self) -> float:
+        """How much the composer has scaled this view: new parts must match."""
+        return self.label_text.height / self._label_h
+
     def _make_value(self, value: Value) -> VGroup:
-        return VGroup(mono(fmt(value), size=theme.TEXT_VALUE, color=theme.DATA))
+        return VGroup(mono(fmt(value), size=theme.TEXT_VALUE, color=theme.DATA).scale(self.zoom))
 
     def _make_box(self, text: VGroup) -> Rectangle:
+        z = self.zoom
         return Rectangle(
-            width=max(theme.CELL, text.width + 2 * PAD_X),
-            height=theme.CELL,
+            width=max(theme.CELL * z, text.width + 2 * PAD_X * z),
+            height=theme.CELL * z,
             fill_color=theme.SURFACE,
             fill_opacity=1,
             stroke_color=theme.OUTLINE,

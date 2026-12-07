@@ -38,3 +38,27 @@ def test_new_values_in_a_scaled_grid_fit_their_cell() -> None:
     grid = GridView([[1, 2], [3, None]]).scale(0.6)
     finish(grid.fill(1, 1, 123456))
     assert grid.values[3].width <= grid.cells[3].width
+
+
+def test_scalar_keeps_its_scale_when_the_value_changes() -> None:
+    from bigoh.visuals.scalar import ScalarView
+
+    s = ScalarView("row i", 1).scale(0.6)
+    box_h = s.box.height
+    finish(s.set_value(12345))
+    assert s.box.height == pytest.approx(box_h)
+    assert s.value_text.height <= box_h
+
+
+@pytest.mark.parametrize("kind", ["map", "set"])
+def test_new_rows_in_a_scaled_table_line_up_with_the_old(kind: str) -> None:
+    from bigoh.visuals.hashmap import HashMapView, SetView
+
+    t = HashMapView({"a": 1, "b": 2}) if kind == "map" else SetView(["a", "b"])
+    t.scale(0.6)
+    pitch = t.rows[1].get_center()[1] - t.rows[0].get_center()[1]
+    finish(t.put("c", 3) if isinstance(t, HashMapView) else t.put("c"))
+    assert t.rows[2].height == pytest.approx(t.rows[0].height)
+    assert t.rows[2].get_center()[1] - t.rows[1].get_center()[1] == pytest.approx(pitch)
+    finish(t.lookup("zz", hit=False))
+    assert t.probe.height == pytest.approx(t.rows[0].height)
