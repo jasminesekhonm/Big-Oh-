@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "problem_id": 1,
   "summary": "Given a list of integers and a target, find the indices of the two numbers that add up to the target. Exactly one such pair exists, and the same element can't be used twice.",
   "example": {
@@ -152,5 +152,9 @@
       ]
     }
   ],
-  "takeaway": "To find a partner, store what you have seen in a hash map and look up the complement instead of searching."
+  "takeaway": "To find a partner, store what you have seen in a hash map and look up the complement instead of searching.",
+  "tests": {
+    "generator": "def generate(rng, n):\n    n = max(2, n)\n    while True:\n        nums = [rng.randint(-10 * n, 10 * n) for _ in range(n)]\n        i, j = sorted(rng.sample(range(n), 2))\n        target = nums[i] + nums[j]\n        pairs = [(a, b) for a in range(n) for b in range(a + 1, n) if nums[a] + nums[b] == target] if n <= 300 else [(i, j)]\n        if len(pairs) == 1:\n            return {\"nums\": nums, \"target\": target}\n",
+    "compare": "unordered"
+  }
 }

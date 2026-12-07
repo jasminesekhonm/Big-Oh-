@@ -148,3 +148,17 @@ def test_fixture_traces_are_fresh(path: Path) -> None:
     lesson = Lesson.model_validate_json(path.read_text())
     committed = TraceSet.model_validate_json((FIXTURES / "traces" / path.name).read_text())
     assert trace_lesson(lesson) == committed
+
+
+def test_recorder_and_harness_share_the_leetcode_prelude() -> None:
+    from bigoh.trace import recorder
+    from bigoh.verify import harness
+
+    assert recorder.PRELUDE == harness.PRELUDE
+    code = (
+        "class Solution:\n"
+        "    def f(self, xs: List[int]) -> int:\n"
+        "        c = Counter(xs)\n"
+        "        return max(c.values())\n"
+    )
+    assert record(code, "f", {"xs": [1, 1, 2]}, ["c"])["result"] == 2

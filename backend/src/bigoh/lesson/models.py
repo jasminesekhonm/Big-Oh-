@@ -7,6 +7,7 @@ means bumping LESSON_SCHEMA_VERSION.
 
 from __future__ import annotations
 
+import ast
 import re
 from typing import Any, Literal
 
@@ -185,6 +186,60 @@ class Approach(_Model):
         return self
 
 
+def _top_level_function(code: str, name: str, params: tuple[str, ...], what: str) -> None:
+    """Statically check that `code` parses and defines def name(*params) at top level."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError as e:
+        raise ValueError(f"{what} does not parse: {e.msg} (line {e.lineno})") from e
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == name:
+            got = tuple(a.arg for a in node.args.args)
+            if got != params:
+                raise ValueError(f"{what}: {name} must take {params}, not {got}")
+            return
+    raise ValueError(f"{what} must define a top-level function {name}{params}")
+
+
+class TestSpec(_Model):
+    """How the verifier tests an approach beyond LeetCode's own examples.
+
+    The generator runs only inside the sandbox. It must produce inputs that satisfy
+    the problem's guarantees (e.g. Two Sum: exactly one answer), because random
+    inputs that break them make correct solutions disagree.
+    """
+
+    __test__ = False  # not a pytest test class
+
+    generator: str = Field(
+        description="Python source defining generate(rng, n) -> dict: one valid input whose "
+        "main dimension is about n (rng is a random.Random). Keys are the Solution "
+        "method's parameter names, values in LeetCode's encoding. Standard library only."
+    )
+    compare: Literal["exact", "unordered", "float", "checker"] = Field(
+        default="exact",
+        description="exact: outputs must be equal. unordered: the output is a list whose "
+        "order doesn't matter. float: numbers within 1e-5. checker: several answers are "
+        "valid ('return any'); check() decides.",
+    )
+    checker: str | None = Field(
+        default=None,
+        description="Only with compare='checker': Python source defining "
+        "check(args, output) -> bool, true when output is a valid answer for args.",
+    )
+
+    @model_validator(mode="after")
+    def _static_checks(self) -> TestSpec:
+        _top_level_function(self.generator, "generate", ("rng", "n"), "tests.generator")
+        if self.compare == "checker":
+            if self.checker is None:
+                raise ValueError("compare='checker' needs a checker")
+            _top_level_function(self.checker, "check", ("args", "output"), "tests.checker")
+        elif self.checker is not None:
+            raise ValueError("a checker is only used with compare='checker'")
+        return self
+
+
 class Lesson(_Model):
     schema_version: int
     problem_id: int = Field(ge=1)
@@ -197,6 +252,7 @@ class Lesson(_Model):
         min_length=2, max_length=3, description="Ordered from worst to best complexity."
     )
     takeaway: str = Field(description='The reusable pattern, e.g. "complement lookup".')
+    tests: TestSpec
     custom_scene: bool = Field(
         default=False,
         description="Escape hatch for visuals no primitive covers. Not supported before M5.",

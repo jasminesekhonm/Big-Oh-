@@ -8,8 +8,6 @@ Unit tests use a fake `docker` executable, so they need no daemon. Tests marked
 from __future__ import annotations
 
 import json
-import shutil
-import subprocess
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -22,7 +20,7 @@ from bigoh.sandbox.base import check_relpath
 from bigoh.sandbox.docker import SANDBOX_FLAGS
 from bigoh.trace.models import TraceSet
 from bigoh.trace.stage import TraceError, build_job, parse_output, trace_lesson
-from tests.sandbox_support import IMAGE, docker
+from tests.sandbox_support import IMAGE, LocalProcessRunner, docker
 
 FIXTURES = Path(__file__).parent / "fixtures"
 LESSONS = sorted((FIXTURES / "lessons").glob("*.json"))
@@ -137,34 +135,6 @@ def test_docker_failure_is_a_sandbox_error(fake_docker: tuple[DockerRunner, Path
 def test_input_paths_cannot_escape(path: str) -> None:
     with pytest.raises(SandboxError):
         check_relpath(path)
-
-
-class LocalProcessRunner:
-    """Test double that runs the command as a host subprocess in a temp job dir.
-
-    Only for fixture lessons (hand-written, reviewed code). It exercises the exact
-    files and command the trace stage sends into the sandbox.
-    """
-
-    def __init__(self, root: Path) -> None:
-        self.root = root
-
-    def run(
-        self,
-        image: str,
-        cmd: Sequence[str],
-        files: Mapping[str, bytes | str],
-        timeout_s: float,
-    ) -> SandboxResult:
-        job = self.root / "job"
-        shutil.rmtree(job, ignore_errors=True)
-        (job / "out").mkdir(parents=True)
-        for rel, content in files.items():
-            (job / rel).write_text(content if isinstance(content, str) else content.decode())
-        argv = [sys.executable if cmd[0] == "python" else cmd[0], *cmd[1:]]
-        proc = subprocess.run(argv, cwd=job, capture_output=True, text=True, timeout=timeout_s)
-        out = {p.name: p.read_bytes() for p in (job / "out").iterdir()}
-        return SandboxResult(proc.stdout, proc.stderr, proc.returncode, out)
 
 
 @pytest.mark.parametrize("path", LESSONS, ids=lambda p: p.stem)

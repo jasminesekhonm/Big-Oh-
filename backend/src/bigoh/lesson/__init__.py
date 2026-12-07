@@ -6,6 +6,7 @@ from bigoh.lesson.models import (
     Lesson,
     LineHit,
     StepSpan,
+    TestSpec,
     ViewKind,
 )
 from bigoh.lesson.versions import LESSON_SCHEMA_VERSION, PIPELINE_VERSION
@@ -20,5 +21,6 @@ __all__ = [
     "Lesson",
     "LineHit",
     "StepSpan",
+    "TestSpec",
     "ViewKind",
 ]

@@ -9,11 +9,12 @@ import typer
 
 from bigoh.compose.stub import scene_class_name, write_scene
 from bigoh.config import settings
-from bigoh.leetcode import LeetCodeClient, LeetCodeError, PremiumProblemError
+from bigoh.leetcode import LeetCodeClient, LeetCodeError, PremiumProblemError, Problem
 from bigoh.lesson import Lesson
 from bigoh.render import QUALITIES, Quality, RenderError, render_demo, render_lesson, render_scene
 from bigoh.sandbox import SandboxError, get_runner
 from bigoh.trace.stage import TraceError, trace_lesson
+from bigoh.verify.stage import VerifyError, verify_lesson
 from bigoh.visuals.demos import DEMOS
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
@@ -124,6 +125,43 @@ def render(
 
 
 @app.command()
+def verify(
+    lesson: Annotated[Path, typer.Argument(help="lesson.json")],
+    problem: Annotated[
+        Path | None, typer.Option(help="problem.json (default: beside the lesson)")
+    ] = None,
+    out: Annotated[
+        Path | None, typer.Option(help="verify.json (default: beside the lesson)")
+    ] = None,
+    complexity: Annotated[bool, typer.Option(help="Also time the final approach")] = True,
+    image: Annotated[str | None, typer.Option(help="Sandbox image")] = None,
+) -> None:
+    """Run every approach on examples and generated inputs in the sandbox → verify.json."""
+    parsed = Lesson.model_validate_json(lesson.read_text())
+    problem = problem or _sibling(lesson, "problems", required=False)
+    prob = Problem.model_validate_json(problem.read_text()) if problem else None
+    try:
+        report = verify_lesson(
+            parsed, prob, get_runner(), image or settings().sandbox_image, complexity=complexity
+        )
+    except (SandboxError, VerifyError) as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(1) from e
+    out = out or _job_file(lesson, parsed, "verify.json")
+    out.write_text(report.model_dump_json(indent=1) + "\n")
+    for a in report.approaches:
+        state = "ok" if a.passed else f"FAILED ({a.failure_count})"
+        typer.echo(
+            f"{a.name}: {state}" + (f", {a.slow_skips} slow" if a.slow_skips else ""), err=True
+        )
+    for w in report.warnings:
+        typer.echo(f"warning: {w}", err=True)
+    typer.echo(out)
+    if not report.passed:
+        raise typer.Exit(3)
+
+
+@app.command()
 def trace(
     lesson: Annotated[Path, typer.Argument(help="lesson.json")],
     out: Annotated[
@@ -133,7 +171,7 @@ def trace(
 ) -> None:
     """Run every approach on the lesson's example inside the sandbox and record traces."""
     parsed = Lesson.model_validate_json(lesson.read_text())
-    out = out or lesson.with_name("traces.json")
+    out = out or _job_file(lesson, parsed, "traces.json")
     try:
         traces = trace_lesson(parsed, get_runner(), image or settings().sandbox_image)
     except (SandboxError, TraceError) as e:
@@ -145,6 +183,15 @@ def trace(
         status = t.error or ("truncated" if t.truncated else f"result {t.result!r}")
         typer.echo(f"approach {t.approach} ({t.entry}): {len(t.steps)} steps, {status}", err=True)
     typer.echo(out)
+
+
+def _job_file(lesson_path: Path, lesson: Lesson, name: str) -> Path:
+    """Beside a job's lesson.json; for any other lesson file (fixtures), in .bigoh/NNNN/."""
+    if lesson_path.name == "lesson.json":
+        return lesson_path.with_name(name)
+    path = settings().work_dir / f"{lesson.problem_id:04d}" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 def _sibling(lesson: Path, kind: str, *, required: bool = True) -> Path | None:
