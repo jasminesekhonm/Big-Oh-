@@ -38,7 +38,7 @@ from bigoh.visuals.array import ArrayView
 from bigoh.visuals.code_panel import CodePanel
 from bigoh.visuals.complexity import ApproachComplexity, ComplexityCard, big_o_mobject
 from bigoh.visuals.counter import OpCounter
-from bigoh.visuals.text import mono, sans
+from bigoh.visuals.text import fit, mono, sans
 
 WORDS_PER_SECOND = 2.5  # narration pace until TTS durations drive timing (M5)
 FAST_TRANSITIONS = 10  # a fast-forward beat shows at most this many states
@@ -54,6 +54,10 @@ class LayoutError(RuntimeError):
 
 def speaking_time(text: str) -> float:
     return len(text.split()) / WORDS_PER_SECOND
+
+
+SAFE_WIDTH = 14.2 - 2 * theme.SAFE_MARGIN - 0.2
+"""Widest any free text (LLM-written) may be: the frame minus both safe margins."""
 
 
 def wrap(text: str, width: int = 44) -> str:
@@ -125,12 +129,12 @@ class LessonScene(theme.BigOhScene):
     def caption(self, text: str | None) -> Mobject | None:
         if not text:
             return None
-        cap = sans(text, size=theme.TEXT_CAPTION, color=theme.INK)
+        cap = fit(sans(text, size=theme.TEXT_CAPTION, color=theme.INK), SAFE_WIDTH)
         cap.to_edge(DOWN, buff=theme.SAFE_MARGIN + 0.05)
         return cap
 
     def heading(self, text: str, color: theme.ManimColor = theme.INK) -> Mobject:
-        h = sans(text, size=34, color=color, bold=True)
+        h = fit(sans(text, size=34, color=color, bold=True), SAFE_WIDTH - 0.2)
         return h.to_corner(UL, buff=theme.SAFE_MARGIN + 0.1)
 
     # ── sections ─────────────────────────────────────────────────────────────
@@ -284,7 +288,9 @@ class LessonScene(theme.BigOhScene):
         self.chapter("The bottleneck")
         head = self.heading("The bottleneck", theme.ACCENT)
         cost = big_o_mobject(a.time.big_o, size=96, color=theme.BAD)
-        why = sans(a.time.why, size=theme.TEXT_CAPTION, color=theme.MUTED)
+        why = fit(
+            sans(wrap(a.time.why, 52), size=theme.TEXT_CAPTION, color=theme.MUTED), SAFE_WIDTH
+        )
         VGroup(cost, why).arrange(DOWN, buff=0.4).move_to(UP * 0.2)
         self.play(FadeIn(head), FadeIn(cost, scale=0.9))
         self.play(FadeIn(why, shift=UP * 0.1))
@@ -328,7 +334,8 @@ class LessonScene(theme.BigOhScene):
     def takeaway(self) -> None:
         self.chapter("Takeaway")
         head = self.heading("Takeaway", theme.ACCENT)
-        text = sans(wrap(self.lesson.takeaway), size=36, color=theme.INK).move_to(UP * 0.1)
+        text = fit(sans(wrap(self.lesson.takeaway), size=36, color=theme.INK), SAFE_WIDTH)
+        text.move_to(UP * 0.1)
         self.play(FadeIn(head), FadeIn(text, shift=UP * 0.15))
         self.still()
         self.hold(self.lesson.takeaway, spent=1.0)

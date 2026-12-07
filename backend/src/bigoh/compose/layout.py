@@ -18,7 +18,7 @@ from bigoh.trace.diff import is_map, is_set, map_items, set_items
 from bigoh.visuals.array import ArrayView
 from bigoh.visuals.grid import GridView
 from bigoh.visuals.hashmap import HashMapView, SetView
-from bigoh.visuals.pointer import Lane, PointerView
+from bigoh.visuals.pointer import TIER_OFFSET, Lane, PointerView
 from bigoh.visuals.scalar import ScalarView
 from bigoh.visuals.text import Value
 
@@ -100,13 +100,15 @@ def _is_grid(value: Any) -> bool:
 
 
 def pointer_lanes(bindings: Sequence[Binding]) -> dict[str, Lane]:
-    """First pointer into an array goes below it, the second above, then alternating."""
+    """Pointers into one array get their own lanes: below, above, outer below, outer
+    above. Only a fifth pointer shares a lane (and may overlap another's label)."""
+    order: tuple[Lane, ...] = (0, 1, 2, 3)
     lanes: dict[str, Lane] = {}
     count: dict[str, int] = {}
     for b in bindings:
         if b.view == "pointer" and b.of is not None:
             n = count.get(b.of, 0)
-            lanes[b.var] = 0 if n % 2 == 0 else 1
+            lanes[b.var] = order[n % len(order)]
             count[b.of] = n + 1
     return lanes
 
@@ -160,6 +162,8 @@ def plan_layout(
         if b.view in ("array", "string", "grid"):
             above = POINTER_MARGIN if (b.var, 1) in has_lane else 0.0
             below = POINTER_MARGIN if (b.var, 0) in has_lane else 0.0
+            above += TIER_OFFSET if (b.var, 3) in has_lane else 0.0
+            below += TIER_OFFSET if (b.var, 2) in has_lane else 0.0
             top_band.append((b.var, w, h + above + below, above))
         elif isinstance(probe, ScalarView):
             scalars.append((b.var, w, h))
