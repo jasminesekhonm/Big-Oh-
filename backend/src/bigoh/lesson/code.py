@@ -64,3 +64,12 @@ def analyze_solution(code: str) -> SolutionInfo:
             names.add(n.arg)
 
     return SolutionInfo(methods=methods, statement_lines=frozenset(lines), names=frozenset(names))
+
+
+def entry_method(code: str, example_keys: list[str] | tuple[str, ...]) -> str:
+    """The Solution method whose parameters are exactly the example's keys."""
+    want = sorted(example_keys)
+    for name, params in analyze_solution(code).methods.items():
+        if sorted(params) == want:
+            return name
+    raise SolutionCodeError(f"no Solution method takes exactly {want}")
