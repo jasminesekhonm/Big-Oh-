@@ -6,6 +6,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "manim[typst]>=0.22.1,<0.23",
     "pydantic>=2.9,<3",
+    "pydantic-settings>=2.6,<3",
     "typer>=0.29.3",
 ]
 
@@ -32,6 +33,7 @@ addopts = "-m 'not live'"
 filterwarnings = ["ignore::DeprecationWarning:pydub.*"]
 markers = [
     "live: calls the real Claude API; needs ANTHROPIC_API_KEY (excluded by default)",
+    "docker: runs real sandbox containers; skipped when the daemon or image is missing",
 ]
 
 [tool.ruff]

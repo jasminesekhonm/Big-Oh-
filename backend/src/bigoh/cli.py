@@ -8,8 +8,11 @@ from typing import Annotated
 import typer
 
 from bigoh.compose.stub import scene_class_name, write_scene
+from bigoh.config import settings
 from bigoh.lesson import Lesson
 from bigoh.render import Quality, RenderError, render_demo, render_scene
+from bigoh.sandbox import SandboxError, get_runner
+from bigoh.trace.stage import TraceError, trace_lesson
 from bigoh.visuals.demos import DEMOS
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
@@ -75,6 +78,30 @@ def render(
         typer.echo(str(e), err=True)
         raise typer.Exit(1) from e
     typer.echo(path)
+
+
+@app.command()
+def trace(
+    lesson: Annotated[Path, typer.Argument(help="lesson.json")],
+    out: Annotated[
+        Path | None, typer.Option(help="traces.json (default: beside the lesson)")
+    ] = None,
+    image: Annotated[str | None, typer.Option(help="Sandbox image")] = None,
+) -> None:
+    """Run every approach on the lesson's example inside the sandbox and record traces."""
+    parsed = Lesson.model_validate_json(lesson.read_text())
+    out = out or lesson.with_name("traces.json")
+    try:
+        traces = trace_lesson(parsed, get_runner(), image or settings().sandbox_image)
+    except (SandboxError, TraceError) as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(1) from e
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(traces.model_dump_json() + "\n")
+    for t in traces.traces:
+        status = t.error or ("truncated" if t.truncated else f"result {t.result!r}")
+        typer.echo(f"approach {t.approach} ({t.entry}): {len(t.steps)} steps, {status}", err=True)
+    typer.echo(out)
 
 
 def _sibling(lesson: Path, kind: str, *, required: bool = True) -> Path | None:
