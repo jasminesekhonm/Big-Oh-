@@ -258,3 +258,17 @@ def test_verify_in_container_with_complexity() -> None:
     r = verify_lesson(lesson("0121"), None, DockerRunner(), IMAGE)
     assert r.passed and r.complexity is not None
     assert r.complexity.measured_slope is not None
+
+
+@pytest.mark.docker
+@docker
+def test_recorded_claude_lesson_verifies_in_container() -> None:
+    """Code written by Claude runs only in the sandbox, even when replayed from a recording."""
+    from bigoh.llm.client import ReplayLLM
+    from bigoh.llm.planner import plan_lesson
+    from tests.test_llm import LONGEST_SUBSTRING
+
+    llm = ReplayLLM.from_files(FIXTURES / "llm" / "0003_0.json")
+    planned = plan_lesson(LONGEST_SUBSTRING, llm, "claude-opus-5-5").lesson
+    r = verify_lesson(planned, LONGEST_SUBSTRING, DockerRunner(), IMAGE, complexity=False)
+    assert r.passed, r.model_dump()

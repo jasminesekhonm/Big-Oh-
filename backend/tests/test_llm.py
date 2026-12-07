@@ -281,3 +281,37 @@ def test_cost_and_recording_round_trip(tmp_path: Path) -> None:
     save_completion(c, tmp_path / "c.json", REQ)
     back = load_completion(tmp_path / "c.json")
     assert back.text == c.text and back.usage == c.usage
+
+
+# ---------------------------------------------------------------- recorded responses
+
+
+LONGEST_SUBSTRING = Problem(
+    id=3,
+    slug="longest-substring-without-repeating-characters",
+    title="Longest Substring Without Repeating Characters",
+    difficulty="Medium",
+    tags=["Hash Table", "String", "Sliding Window"],
+    signature=Signature(
+        name="lengthOfLongestSubstring",
+        params=[Param(name="s", type="string")],
+        return_type="integer",
+    ),
+    examples=[{"s": "abcabcbb"}, {"s": "bbbbb"}, {"s": "pwwkew"}],
+)
+
+
+def test_recorded_plan_for_3_validates() -> None:
+    """A real Opus 5.5 response (bigoh make 3 --record): parses and validates as recorded."""
+    llm = ReplayLLM.from_files(FIXTURES / "llm" / "0003_0.json")
+    result = plan_lesson(LONGEST_SUBSTRING, llm, "claude-opus-5-5")
+    lesson = result.lesson
+    assert result.attempts == 1 and lesson.problem_id == 3
+    assert [a.time.big_o for a in lesson.approaches] == ["O(n^2)", "O(n)"]
+    assert {b.view for a in lesson.approaches for b in a.bindings} <= {
+        "string",
+        "pointer",
+        "set",
+        "scalar",
+    }
+    assert len(lesson.example["s"]) <= 8
