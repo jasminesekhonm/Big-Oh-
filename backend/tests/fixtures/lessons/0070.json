@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "problem_id": 70,
+  "summary": "You climb a staircase of n steps, taking either one or two steps at a time. Count how many distinct ways there are to reach the top.",
+  "example": {
+    "n": 5
+  },
+  "approaches": [
+    {
+      "name": "Plain recursion",
+      "idea": "Your last move to step n was one step or two, so the ways to reach n are the ways to reach n − 1 plus the ways to reach n − 2.",
+      "bottleneck": "The same subproblems, like ways(3) and ways(2), are recomputed in many branches, though each only needs computing once.",
+      "time": {
+        "big_o": "O(2^n)",
+        "why": "each call branches into two more calls"
+      },
+      "space": {
+        "big_o": "O(n)",
+        "why": "the recursion is n calls deep"
+      },
+      "code": "class Solution:\n    def climbStairs(self, n: int) -> int:\n        if n <= 1:\n            return 1\n        return self.climbStairs(n - 1) + self.climbStairs(n - 2)\n",
+      "bindings": [
+        {
+          "var": "n",
+          "view": "scalar",
+          "label": "steps left"
+        }
+      ],
+      "beats": [
+        {
+          "narration": "Your last move was one step or two. So the count for n is the count for n minus one plus the count for n minus two.",
+          "caption": "ways(n) = ways(n−1) + ways(n−2)",
+          "span": {
+            "start": {
+              "line": 3,
+              "hit": 1
+            },
+            "end": {
+              "line": 4,
+              "hit": 1
+            }
+          }
+        },
+        {
+          "narration": "The recursion keeps splitting, and the same subproblems get solved again and again.",
+          "caption": "Same subproblems, solved repeatedly",
+          "span": {
+            "start": {
+              "line": 3,
+              "hit": 6
+            },
+            "end": {
+              "line": 5,
+              "hit": "last"
+            }
+          },
+          "speed": "fast"
+        },
+        {
+          "narration": "That took fifteen calls for five steps, and the count roughly doubles with each extra step.",
+          "caption": "Calls grow exponentially"
+        }
+      ]
+    },
+    {
+      "name": "Bottom-up table",
+      "idea": "Fill a table from the bottom step up, where each entry is the sum of the two entries before it.",
+      "bottleneck": null,
+      "time": {
+        "big_o": "O(n)",
+        "why": "one pass fills n entries"
+      },
+      "space": {
+        "big_o": "O(n)",
+        "why": "a table of n + 1 entries"
+      },
+      "code": "class Solution:\n    def climbStairs(self, n: int) -> int:\n        ways = [1] * (n + 1)\n        for step in range(2, n + 1):\n            ways[step] = ways[step - 1] + ways[step - 2]\n        return ways[n]\n",
+      "bindings": [
+        {
+          "var": "ways",
+          "view": "array",
+          "label": "ways to reach step"
+        },
+        {
+          "var": "step",
+          "view": "pointer",
+          "of": "ways"
+        }
+      ],
+      "beats": [
+        {
+          "narration": "Instead, fill a table from the bottom up. Each entry is the sum of the two before it.",
+          "caption": "Each step = previous two",
+          "span": {
+            "start": {
+              "line": 3,
+              "hit": 1
+            },
+            "end": {
+              "line": 5,
+              "hit": 1
+            }
+          }
+        },
+        {
+          "narration": "Every value is computed exactly once.",
+          "caption": "Each value computed once",
+          "span": {
+            "start": {
+              "line": 4,
+              "hit": 2
+            },
+            "end": {
+              "line": 6,
+              "hit": 1
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "takeaway": "When a recursion recomputes the same subproblems, store each answer once and build up from the smallest case."
+}

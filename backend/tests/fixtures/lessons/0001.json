@@ -1,0 +1,156 @@
+{
+  "schema_version": 1,
+  "problem_id": 1,
+  "summary": "Given a list of integers and a target, find the indices of the two numbers that add up to the target. Exactly one such pair exists, and the same element can't be used twice.",
+  "example": {
+    "nums": [
+      3,
+      8,
+      1,
+      6,
+      4
+    ],
+    "target": 10
+  },
+  "approaches": [
+    {
+      "name": "Brute force",
+      "idea": "Try every pair of numbers and check whether they add up to the target.",
+      "bottleneck": "For each number we rescan the rest of the array to find its partner, repeating the same search over and over.",
+      "time": {
+        "big_o": "O(n^2)",
+        "why": "two nested loops over n elements"
+      },
+      "space": {
+        "big_o": "O(1)",
+        "why": "only two indices are stored"
+      },
+      "code": "class Solution:\n    def twoSum(self, nums: list[int], target: int) -> list[int]:\n        n = len(nums)\n        for i in range(n):\n            for j in range(i + 1, n):\n                if nums[i] + nums[j] == target:\n                    return [i, j]\n        return []\n",
+      "bindings": [
+        {
+          "var": "nums",
+          "view": "array"
+        },
+        {
+          "var": "i",
+          "view": "pointer",
+          "of": "nums"
+        },
+        {
+          "var": "j",
+          "view": "pointer",
+          "of": "nums"
+        },
+        {
+          "var": "target",
+          "view": "scalar"
+        }
+      ],
+      "beats": [
+        {
+          "narration": "The simplest idea: try every pair. Fix i, then scan j over everything after it.",
+          "caption": "Try every pair",
+          "span": {
+            "start": {
+              "line": 4,
+              "hit": 1
+            },
+            "end": {
+              "line": 6,
+              "hit": 4
+            }
+          }
+        },
+        {
+          "narration": "Keep going, pair after pair, until two numbers add up to the target.",
+          "caption": "Keep checking pairs",
+          "span": {
+            "start": {
+              "line": 4,
+              "hit": 2
+            },
+            "end": {
+              "line": 7,
+              "hit": 1
+            }
+          },
+          "speed": "fast"
+        },
+        {
+          "narration": "That works, but with n numbers we may check about n squared over two pairs.",
+          "caption": "Up to n² / 2 checks"
+        }
+      ]
+    },
+    {
+      "name": "One-pass hash map",
+      "idea": "Remember every number we have seen with its index, and for each new number look up the partner it needs.",
+      "bottleneck": null,
+      "time": {
+        "big_o": "O(n)",
+        "why": "one pass, and each lookup is O(1) on average"
+      },
+      "space": {
+        "big_o": "O(n)",
+        "why": "the map may hold every number"
+      },
+      "code": "class Solution:\n    def twoSum(self, nums: list[int], target: int) -> list[int]:\n        seen = {}\n        for i, x in enumerate(nums):\n            need = target - x\n            if need in seen:\n                return [seen[need], i]\n            seen[x] = i\n        return []\n",
+      "bindings": [
+        {
+          "var": "nums",
+          "view": "array"
+        },
+        {
+          "var": "i",
+          "view": "pointer",
+          "of": "nums"
+        },
+        {
+          "var": "need",
+          "view": "scalar",
+          "label": "target − x"
+        },
+        {
+          "var": "seen",
+          "view": "hashmap",
+          "label": "value → index"
+        }
+      ],
+      "beats": [
+        {
+          "narration": "Instead, remember each number we pass, with its index. For every new number, ask whether its partner is already stored.",
+          "caption": "Remember what we've seen",
+          "span": {
+            "start": {
+              "line": 4,
+              "hit": 1
+            },
+            "end": {
+              "line": 8,
+              "hit": 2
+            }
+          }
+        },
+        {
+          "narration": "Each lookup takes constant time, so one pass is enough.",
+          "caption": "One pass, constant-time lookups",
+          "span": {
+            "start": {
+              "line": 4,
+              "hit": 3
+            },
+            "end": {
+              "line": 7,
+              "hit": 1
+            }
+          }
+        },
+        {
+          "narration": "The partner of 4 is 6, which we stored at index 3.",
+          "caption": "Found: indices 3 and 4"
+        }
+      ]
+    }
+  ],
+  "takeaway": "To find a partner, store what you have seen in a hash map and look up the complement instead of searching."
+}
