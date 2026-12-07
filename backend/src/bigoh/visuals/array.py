@@ -87,7 +87,12 @@ class ArrayView(VGroup):
     def cell_center(self, i: int) -> Point:
         """Center of cell i. Indices outside the array extrapolate (e.g. -1 or len)."""
         first = self.cells[0].get_center()
-        return first + RIGHT * self.cell_size * i
+        return first + RIGHT * self.pitch * i
+
+    @property
+    def pitch(self) -> float:
+        """Cell width as drawn now: the composer may have scaled the whole view."""
+        return self.cells[0].width
 
     def anchor_below(self, i: int) -> Point:
         """Where a pointer under index i should point: just below the index numbers."""
@@ -181,16 +186,17 @@ class ArrayView(VGroup):
 
     def _make_value(self, value: Value, cell: Mobject) -> VGroup:
         text = mono(fmt(value), size=theme.TEXT_VALUE, color=theme.INK)
-        fit(text, self.cell_size * 0.78)
+        text.scale(self.pitch / self.cell_size)  # match a scaled view's other values
+        fit(text, self.pitch * 0.78)
         return VGroup(text).move_to(cell.get_center())
 
     def _window_rect(self, lo: int, hi: int) -> Rectangle:
-        left = self.cell_center(lo)[0] - self.cell_size / 2
-        right = self.cell_center(hi)[0] + self.cell_size / 2
-        pad = 0.09
+        left = self.cell_center(lo)[0] - self.pitch / 2
+        right = self.cell_center(hi)[0] + self.pitch / 2
+        pad = 0.09 * self.pitch / self.cell_size
         rect = Rectangle(
             width=right - left + 2 * pad,
-            height=self.cell_size + 2 * pad,
+            height=self.pitch + 2 * pad,
             stroke_color=theme.ACTIVE,
             stroke_width=theme.STROKE_ACTIVE,
             fill_opacity=0,

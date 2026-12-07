@@ -111,7 +111,7 @@ class GridView(VGroup):
             arrow = Arrow(
                 self.cell(sr, sc).get_center(),
                 self.cell(r, c).get_center(),
-                buff=self.cell_size * 0.2,
+                buff=self.pitch * 0.2,
                 color=theme.ACCENT,
                 stroke_width=theme.STROKE_ACTIVE,
                 max_tip_length_to_length_ratio=0.35,
@@ -175,8 +175,14 @@ class GridView(VGroup):
             if value is None
             else mono(fmt(value), size=theme.TEXT_VALUE * 0.8, color=theme.INK)
         )
-        fit(text, self.cell_size * 0.8)
+        text.scale(self.pitch / self.cell_size)  # match a scaled view's other values
+        fit(text, self.pitch * 0.8)
         return VGroup(text).move_to(self.cells[rc[0] * self.n_cols + rc[1]].get_center())
+
+    @property
+    def pitch(self) -> float:
+        """Cell width as drawn now: the composer may have scaled the whole view."""
+        return self.cells[0].width
 
     def _check(self, r: int, c: int) -> None:
         if not (0 <= r < self.n_rows and 0 <= c < self.n_cols):

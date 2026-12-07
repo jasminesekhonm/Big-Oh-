@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "problem_id": 121,
   "summary": "You get a stock's price for each day. Pick one day to buy and a later day to sell to make the most profit, or return 0 if no trade makes money.",
   "example": {
@@ -163,5 +163,9 @@
       ]
     }
   ],
-  "takeaway": "Keep a running minimum so each new value is compared against the whole past in constant time."
+  "takeaway": "Keep a running minimum so each new value is compared against the whole past in constant time.",
+  "tests": {
+    "generator": "def generate(rng, n):\n    return {\"prices\": [rng.randint(0, 10_000) for _ in range(max(1, n))]}\n",
+    "compare": "exact"
+  }
 }

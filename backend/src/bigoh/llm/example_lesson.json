@@ -1,0 +1,171 @@
+{
+  "schema_version": 2,
+  "problem_id": 121,
+  "summary": "You get a stock's price for each day. Pick one day to buy and a later day to sell to make the most profit, or return 0 if no trade makes money.",
+  "example": {
+    "prices": [
+      5,
+      2,
+      6,
+      1,
+      4,
+      3
+    ]
+  },
+  "approaches": [
+    {
+      "name": "Brute force",
+      "idea": "Try every buy day with every later sell day and keep the best profit.",
+      "bottleneck": "For every sell day we rescan all earlier days for the cheapest price, even though the cheapest price so far is one number we could remember.",
+      "time": {
+        "big_o": "O(n^2)",
+        "why": "every pair of days is checked"
+      },
+      "space": {
+        "big_o": "O(1)",
+        "why": "a few variables"
+      },
+      "code": "class Solution:\n    def maxProfit(self, prices: list[int]) -> int:\n        best = 0\n        n = len(prices)\n        for buy in range(n):\n            for sell in range(buy + 1, n):\n                best = max(best, prices[sell] - prices[buy])\n        return best\n",
+      "bindings": [
+        {
+          "var": "prices",
+          "view": "array"
+        },
+        {
+          "var": "buy",
+          "view": "pointer",
+          "of": "prices"
+        },
+        {
+          "var": "sell",
+          "view": "pointer",
+          "of": "prices"
+        },
+        {
+          "var": "best",
+          "view": "scalar",
+          "label": "best profit"
+        }
+      ],
+      "beats": [
+        {
+          "narration": "Try every pair of days: buy on one, sell on a later one, and keep the best profit.",
+          "caption": "Try every buy and sell day",
+          "span": {
+            "start": {
+              "line": 5,
+              "hit": 1
+            },
+            "end": {
+              "line": 7,
+              "hit": 5
+            }
+          }
+        },
+        {
+          "narration": "The same check runs over every remaining pair.",
+          "caption": "Check all remaining pairs",
+          "span": {
+            "start": {
+              "line": 5,
+              "hit": 2
+            },
+            "end": {
+              "line": 8,
+              "hit": 1
+            }
+          },
+          "speed": "fast"
+        },
+        {
+          "narration": "The best profit is 4, but we checked about n squared over two pairs to find it.",
+          "caption": "n² / 2 pairs checked"
+        }
+      ]
+    },
+    {
+      "name": "One pass with a running minimum",
+      "idea": "Walk through the days once, remembering the cheapest price so far. Selling today earns today's price minus that minimum.",
+      "bottleneck": null,
+      "time": {
+        "big_o": "O(n)",
+        "why": "one pass over the days"
+      },
+      "space": {
+        "big_o": "O(1)",
+        "why": "two numbers are stored"
+      },
+      "code": "class Solution:\n    def maxProfit(self, prices: list[int]) -> int:\n        lowest = prices[0]\n        best = 0\n        for day in range(len(prices)):\n            price = prices[day]\n            if price < lowest:\n                lowest = price\n            best = max(best, price - lowest)\n        return best\n",
+      "bindings": [
+        {
+          "var": "prices",
+          "view": "array"
+        },
+        {
+          "var": "day",
+          "view": "pointer",
+          "of": "prices"
+        },
+        {
+          "var": "lowest",
+          "view": "scalar",
+          "label": "cheapest so far"
+        },
+        {
+          "var": "best",
+          "view": "scalar",
+          "label": "best profit"
+        }
+      ],
+      "beats": [
+        {
+          "narration": "Walk through the days once, remembering the cheapest price so far.",
+          "caption": "Remember the cheapest price",
+          "span": {
+            "start": {
+              "line": 5,
+              "hit": 1
+            },
+            "end": {
+              "line": 9,
+              "hit": 2
+            }
+          }
+        },
+        {
+          "narration": "Selling today earns today's price minus that minimum. Keep the best.",
+          "caption": "Profit = price − cheapest",
+          "span": {
+            "start": {
+              "line": 5,
+              "hit": 3
+            },
+            "end": {
+              "line": 9,
+              "hit": 3
+            }
+          }
+        },
+        {
+          "narration": "A new low doesn't erase the best profit we already found.",
+          "caption": "New low, best stays 4",
+          "span": {
+            "start": {
+              "line": 5,
+              "hit": 4
+            },
+            "end": {
+              "line": 10,
+              "hit": 1
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "takeaway": "Keep a running minimum so each new value is compared against the whole past in constant time.",
+  "tests": {
+    "generator": "def generate(rng, n):\n    return {\"prices\": [rng.randint(0, 10_000) for _ in range(max(1, n))]}\n",
+    "compare": "exact"
+  }
+}

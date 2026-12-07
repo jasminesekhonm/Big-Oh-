@@ -29,6 +29,19 @@ from types import FrameType
 from typing import Any
 
 FILENAME = "<solution>"
+
+# What LeetCode's Python environment has in scope. Kept identical to
+# verify/harness.py's PRELUDE (test_trace checks); both files must stay standalone.
+PRELUDE = """
+from typing import *
+import collections, heapq, math, bisect, itertools, functools, string, re, operator
+from collections import *
+from heapq import *
+from functools import *
+from itertools import *
+from math import *
+from bisect import *
+"""
 MAX_EVENTS = 5000
 MAX_ITEMS = 2000  # per variable, after encoding; bigger values become a marker
 MAX_DEPTH = 64  # recursion depth to record
@@ -87,7 +100,8 @@ def record(
     max_events: int = MAX_EVENTS,
 ) -> dict[str, Any]:
     """Run Solution().<entry>(**example) and return the trace as a plain dict."""
-    namespace: dict[str, Any] = {}
+    namespace: dict[str, Any] = {"__name__": FILENAME}
+    exec(PRELUDE, namespace)
     exec(compile(code, FILENAME, "exec"), namespace)
     method = getattr(namespace["Solution"](), entry)
 

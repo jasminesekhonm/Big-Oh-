@@ -74,11 +74,16 @@ class _KeyedTable(VGroup):
 
     def _slot(self, n: int) -> np.ndarray:
         """Center of row slot n (0 = top)."""
-        return self.anchor.get_center() + DOWN * ROW_H * (n + 0.5)
+        return self.anchor.get_center() + DOWN * ROW_H * self.zoom * (n + 0.5)
 
     def _probe_slot(self, n: int) -> np.ndarray:
         """The probe is one box wide, so it lines up under the key column."""
-        return self._slot(n) + LEFT * COL_W * (self.columns - 1) / 2
+        return self._slot(n) + LEFT * COL_W * self.zoom * (self.columns - 1) / 2
+
+    @property
+    def zoom(self) -> float:
+        """How much the composer has scaled this view (the probe row is never resized)."""
+        return self.probe.boxes[0].width / COL_W
 
     def _layout(self) -> None:
         for n, row in enumerate(self.rows):
@@ -98,14 +103,14 @@ class _KeyedTable(VGroup):
         if n is not None:  # overwrite an existing key
             row = self.rows[n]
             assert row.value_text is not None
-            new = _cell_text(fmt(value), row.boxes[1], theme.DATA)
+            new = _cell_text(fmt(value), row.boxes[1], theme.DATA, self.zoom)
             return together(
                 self,
                 Transform(row.value_text, new, run_time=theme.T_NORMAL),
                 _pulse(row.boxes[1]),
             )
 
-        row = _Row(key, value, self.columns).move_to(self._slot(len(self.rows)))
+        row = _Row(key, value, self.columns).scale(self.zoom).move_to(self._slot(len(self.rows)))
         self.rows.append(row)
         # Start invisible and slightly to the right, then slide in.
         row.shift(RIGHT * FADE_SHIFT).set_opacity(0)
@@ -158,7 +163,7 @@ class _KeyedTable(VGroup):
             )
         if n is not None:
             raise KeyError(f"lookup({key!r}, hit=False) but the key is in the view")
-        probe = _Row(key, None, 1).move_to(self._probe_slot(len(self.rows)))
+        probe = _Row(key, None, 1).scale(self.zoom).move_to(self._probe_slot(len(self.rows)))
         probe.boxes.set_stroke(theme.BAD, width=theme.STROKE_ACTIVE)
         probe.key_text.set_color(theme.BAD)
         self.probe.become(probe.copy().set_opacity(0))  # invisible, so no visible jump
@@ -227,8 +232,8 @@ def _box() -> Rectangle:
     )
 
 
-def _cell_text(s: str, box: Rectangle | Any, color: theme.ManimColor) -> VGroup:
-    text = fit(mono(s, size=theme.TEXT_VALUE * 0.85, color=color), COL_W * 0.82)
+def _cell_text(s: str, box: Rectangle | Any, color: theme.ManimColor, zoom: float = 1.0) -> VGroup:
+    text = fit(mono(s, size=theme.TEXT_VALUE * 0.85, color=color), COL_W * 0.82).scale(zoom)
     return VGroup(text).move_to(box.get_center())
 
 

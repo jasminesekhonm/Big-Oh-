@@ -12,7 +12,9 @@ from bigoh.visuals.anim import animate, build
 from bigoh.visuals.text import mono
 
 ARROW_LENGTH = 0.5
-Lane = Literal[0, 1]
+TIER_OFFSET = 0.85
+"""How much farther from the array the outer lanes (2, 3) sit: past an inner arrow and label."""
+Lane = Literal[0, 1, 2, 3]
 
 
 class Indexable(Protocol):
@@ -24,7 +26,8 @@ class PointerView(VGroup):
     """An index variable (i, j, lo, hi) pointing into an array or string.
 
     Lane 0 sits below the array and points up; lane 1 sits above and points
-    down, so two pointers on the same index both stay readable. Indices just
+    down; lanes 2 and 3 are outer tiers below and above, past the inner pointer's
+    label. Up to four pointers on one array stay readable on any index. Indices just
     outside the array (-1, len) are allowed: loops end there.
     Trace operation PointerMove maps to point_to.
     """
@@ -39,14 +42,14 @@ class PointerView(VGroup):
         lane: Lane = 0,
     ) -> None:
         super().__init__()
-        if lane not in (0, 1):
-            raise ValueError("PointerView supports lanes 0 (below) and 1 (above)")
+        if lane not in (0, 1, 2, 3):
+            raise ValueError("PointerView lanes: 0 below, 1 above, 2 outer below, 3 outer above")
         # Not `self.target`: Mobject.animate overwrites that attribute.
         self.array = array
         self.index = index
         self.lane: Lane = lane
         tip = self._anchor(index)
-        away = DOWN if lane == 0 else UP
+        away = DOWN if lane % 2 == 0 else UP
         self.arrow = Arrow(
             start=tip + away * ARROW_LENGTH,
             end=tip,
@@ -77,4 +80,8 @@ class PointerView(VGroup):
         return build(animate(self).set_color(color))
 
     def _anchor(self, i: int) -> np.ndarray:
-        return self.array.anchor_below(i) if self.lane == 0 else self.array.anchor_above(i)
+        if self.lane % 2 == 0:
+            tip = self.array.anchor_below(i)
+            return tip + DOWN * TIER_OFFSET if self.lane == 2 else tip
+        tip = self.array.anchor_above(i)
+        return tip + UP * TIER_OFFSET if self.lane == 3 else tip

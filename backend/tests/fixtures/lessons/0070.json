@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "problem_id": 70,
   "summary": "You climb a staircase of n steps, taking either one or two steps at a time. Count how many distinct ways there are to reach the top.",
   "example": {
@@ -119,5 +119,9 @@
       ]
     }
   ],
-  "takeaway": "When a recursion recomputes the same subproblems, store each answer once and build up from the smallest case."
+  "takeaway": "When a recursion recomputes the same subproblems, store each answer once and build up from the smallest case.",
+  "tests": {
+    "generator": "def generate(rng, n):\n    return {\"n\": max(1, n)}\n",
+    "compare": "exact"
+  }
 }
