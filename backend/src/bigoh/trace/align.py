@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from bigoh.lesson import LineHit, StepSpan
-from bigoh.trace.models import Trace
+from bigoh.lesson import Lesson, LineHit, StepSpan
+from bigoh.trace.models import Trace, TraceSet
 
 
 class AlignError(ValueError):
@@ -37,3 +37,35 @@ def resolve_span(span: StepSpan, trace: Trace) -> tuple[int, int]:
     if start > end:
         raise AlignError(f"span ends (step {end}) before it starts (step {start})")
     return start, end
+
+
+def alignment_problems(lesson: Lesson, traces: TraceSet) -> list[str]:
+    """Everything about the lesson's beats that doesn't match the real run, as feedback
+    for the planner. Empty means every span resolves and beats run forward."""
+    problems: list[str] = []
+    for n, (approach, trace) in enumerate(zip(lesson.approaches, traces.traces, strict=True)):
+        if trace.error:
+            problems.append(f"approach {n} ({approach.name}) crashed on the example: {trace.error}")
+            continue
+        if trace.truncated:
+            problems.append(
+                f"approach {n} ({approach.name}) runs too long on the example to animate; "
+                "choose a smaller example"
+            )
+        previous_end = -1
+        for b, beat in enumerate(approach.beats):
+            if beat.span is None:
+                continue
+            where = f"approach {n} ({approach.name}) beat {b + 1}"
+            try:
+                start, end = resolve_span(beat.span, trace)
+            except AlignError as e:
+                problems.append(f"{where}: {e}")
+                continue
+            if start < previous_end:
+                problems.append(
+                    f"{where} starts (step {start}) before the previous beat ends "
+                    f"(step {previous_end}); beats must run forward without overlapping"
+                )
+            previous_end = end
+    return problems

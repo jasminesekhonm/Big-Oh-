@@ -62,6 +62,18 @@ def display(value: Any) -> Value:
     return str(cast(object, value))
 
 
+SUPPORTED_VIEWS: tuple[str, ...] = (
+    "array",
+    "string",
+    "pointer",
+    "hashmap",
+    "set",
+    "grid",
+    "scalar",
+)
+"""Binding views the composer can draw today (the planner may use only these)."""
+
+
 def make_view(b: Binding, value: Any) -> VGroup:
     """The primitive for a non-pointer binding holding `value`."""
     label = b.label or b.var

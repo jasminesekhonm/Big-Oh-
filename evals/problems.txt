@@ -1,0 +1,26 @@
+# Problem numbers for `bigoh eval`, spanning the main patterns. One per line; # comments.
+1     # hash map: complement lookup
+3     # sliding window over a string, set
+11    # two pointers from both ends
+15    # sort + two pointers; "any order" output
+20    # stack (drawn as an array until StackView lands in M5)
+26    # in-place two pointers
+35    # binary search
+53    # Kadane: running best
+62    # 2-D DP grid
+70    # 1-D DP
+121   # one pass, running minimum
+125   # two pointers on a string
+128   # hash set, sequence starts
+136   # XOR trick
+167   # two pointers on sorted input
+169   # Boyer-Moore voting
+198   # DP with two rolling values
+209   # variable-size sliding window
+217   # hash set membership
+238   # prefix and suffix products
+242   # counting with a hash map
+283   # in-place partition (void result)
+300   # DP O(n^2) → patience sorting O(n log n)
+322   # unbounded knapsack DP
+1143  # 2-D DP on two strings

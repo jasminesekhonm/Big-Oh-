@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -9,8 +11,12 @@ import typer
 
 from bigoh.compose.stub import scene_class_name, write_scene
 from bigoh.config import settings
+from bigoh.jobs.eval import format_report, read_problem_list, run_eval, save_rows
+from bigoh.jobs.pipeline import Models, Pipeline, PipelineError
 from bigoh.leetcode import LeetCodeClient, LeetCodeError, PremiumProblemError, Problem
 from bigoh.lesson import Lesson
+from bigoh.llm.client import LLM, AnthropicLLM, LLMError, RecordingLLM, total_cost
+from bigoh.llm.planner import plan_lesson
 from bigoh.render import QUALITIES, Quality, RenderError, render_demo, render_lesson, render_scene
 from bigoh.sandbox import SandboxError, get_runner
 from bigoh.trace.stage import TraceError, trace_lesson
@@ -23,6 +29,8 @@ app = typer.Typer(no_args_is_help=True, add_completion=False)
 @app.callback()
 def main() -> None:
     """Big Oh! pipeline tools."""
+    for noisy in ("httpx", "httpcore", "anthropic"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
 @app.command()
@@ -47,6 +55,118 @@ def fetch(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(problem.model_dump_json(indent=1) + "\n")
     typer.echo(out)
+
+
+def _llm(record: Path | None, prefix: str) -> LLM:
+    llm: LLM = AnthropicLLM()
+    return RecordingLLM(llm, record, prefix) if record is not None else llm
+
+
+@app.command()
+def plan(
+    problem: Annotated[Path, typer.Argument(help="problem.json (from bigoh fetch)")],
+    out: Annotated[
+        Path | None, typer.Option(help="lesson.json (default: beside the problem)")
+    ] = None,
+    record: Annotated[
+        Path | None, typer.Option(help="Also save Claude's responses here as test fixtures")
+    ] = None,
+) -> None:
+    """Ask Claude for a lesson (one call, one retry if invalid) → lesson.json."""
+    parsed = Problem.model_validate_json(problem.read_text())
+    cfg = settings()
+    try:
+        result = plan_lesson(
+            parsed,
+            _llm(record, f"{parsed.id:04d}_plan"),
+            cfg.llm_planner_model,
+            effort=cfg.llm_planner_effort,
+        )
+    except LLMError as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(1) from e
+    out = out or problem.with_name("lesson.json")
+    out.write_text(result.lesson.model_dump_json(indent=2) + "\n")
+    cost = total_cost(result.usages)
+    typer.echo(f"{len(result.usages)} call(s), ${cost:.3f}" if cost is not None else "", err=True)
+    typer.echo(out)
+
+
+@app.command()
+def make(
+    number: Annotated[int, typer.Argument(help="LeetCode problem number")],
+    quality: Annotated[str, typer.Option("--quality", "-q")] = "low",
+    replan: Annotated[bool, typer.Option(help="Call Claude even if lesson.json exists")] = False,
+    no_render: Annotated[bool, typer.Option("--no-render", help="Stop after tracing")] = False,
+    record: Annotated[
+        Path | None, typer.Option(help="Also save Claude's responses here as test fixtures")
+    ] = None,
+) -> None:
+    """Fetch → plan → verify (+repair) → trace → render, all untrusted code in the sandbox."""
+    if quality not in QUALITIES:
+        raise typer.BadParameter(f"quality must be one of {', '.join(QUALITIES)}")
+    q: Quality = quality  # pyright: ignore[reportAssignmentType]
+    cfg = settings()
+    pipeline = _pipeline(record, f"{number:04d}")
+    try:
+        log = pipeline.make(number, quality=q, replan=replan, render=not no_render)
+    except (
+        PipelineError,
+        LeetCodeError,
+        LLMError,
+        SandboxError,
+        TraceError,
+        VerifyError,
+        RenderError,
+    ) as e:
+        typer.echo(f"failed: {e}", err=True)
+        raise typer.Exit(1) from e
+    cost = log.to_json()["cost_usd"]
+    typer.echo(
+        f"done in {sum(log.stages.values()):.0f}s"
+        + (f", ${cost:.3f}" if cost is not None else "")
+        + (" (degraded)" if log.degraded else ""),
+        err=True,
+    )
+    typer.echo(log.video or cfg.work_dir / f"{number:04d}")
+
+
+@app.command(name="eval")
+def eval_(
+    problems: Annotated[Path, typer.Option(help="Problem list")] = Path("../evals/problems.txt"),
+    limit: Annotated[int | None, typer.Option(help="Only the first N problems")] = None,
+    quality: Annotated[str, typer.Option("--quality", "-q")] = "low",
+    no_render: Annotated[bool, typer.Option("--no-render")] = False,
+) -> None:
+    """Run the live pipeline over evals/problems.txt and print the report (calls Claude)."""
+    if quality not in QUALITIES:
+        raise typer.BadParameter(f"quality must be one of {', '.join(QUALITIES)}")
+    q: Quality = quality  # pyright: ignore[reportAssignmentType]
+    numbers = read_problem_list(problems)[:limit]
+    cfg = settings()
+    pipeline = _pipeline(None, "eval")
+    rows = run_eval(numbers, pipeline, quality=q, render=not no_render)
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    save_rows(rows, cfg.work_dir / "eval" / f"{stamp}.json")
+    typer.echo(format_report(rows))
+
+
+def _pipeline(record: Path | None, prefix: str) -> Pipeline:
+    cfg = settings()
+    return Pipeline(
+        llm=_llm(record, prefix),
+        runner=get_runner(),
+        image=cfg.sandbox_image,
+        leetcode=LeetCodeClient(cfg.cache_dir / "leetcode"),
+        models=Models(
+            cfg.llm_planner_model,
+            cfg.llm_repair_model,
+            cfg.llm_planner_effort,
+            cfg.llm_repair_effort,
+        ),
+        work_dir=cfg.work_dir,
+        say=lambda m: typer.echo(m, err=True),
+    )
 
 
 @app.command()
