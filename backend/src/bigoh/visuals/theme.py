@@ -32,10 +32,19 @@ ACCENT = ManimColor("#2EC4B6")
 SURFACE = ManimColor("#1A1E27")  # fill of cells and panels, one step up from BG
 OUTLINE = ManimColor("#3A4150")  # resting stroke of cells and panels
 
+# Syntax colors for CodePanel. Deliberately none of the semantic colors above,
+# so code never seems to say "active", "match" or "rejected".
+CODE_KEYWORD = ManimColor("#B9A6F2")  # lavender
+CODE_FUNCTION = ManimColor("#E59CC4")  # pink: function and class names, builtins
+CODE_STRING = ManimColor("#D8C3A5")  # sand
+CODE_NUMBER = ManimColor("#E8A87C")  # peach
+CODE_COMMENT = MUTED
+CODE_TEXT = INK
+
 # ── Fonts ─────────────────────────────────────────────────────────────────────
 FONT_SANS = "Inter"
 FONT_SANS_BOLD_WEIGHT = "SEMIBOLD"
-FONT_MONO = "JetBrains Mono"
+FONT_MONO = "JetBrains Mono NL"  # NL = no ligatures: Manim needs one glyph per character
 
 # ── Sizes (Manim units; the frame is 14.22 x 8) ──────────────────────────────
 SAFE_MARGIN = 0.5
@@ -49,6 +58,7 @@ TEXT_LABEL = 22  # names and labels next to structures
 TEXT_INDEX = 16  # index numbers under cells
 TEXT_CAPTION = 30
 TEXT_TITLE = 56
+TEXT_CODE = 20
 
 # ── Timing (seconds) ─────────────────────────────────────────────────────────
 T_FAST = 0.35

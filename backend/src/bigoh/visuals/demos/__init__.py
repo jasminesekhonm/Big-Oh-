@@ -13,6 +13,12 @@ DEMOS: dict[str, tuple[str, str]] = {
     "ArrayView": ("array_view", "ArrayViewDemo"),
     "PointerView": ("pointer_view", "PointerViewDemo"),
     "ScalarView": ("scalar_view", "ScalarViewDemo"),
+    "HashMapView": ("hashmap_view", "HashMapViewDemo"),
+    "SetView": ("hashmap_view", "SetViewDemo"),
+    "GridView": ("grid_view", "GridViewDemo"),
+    "CodePanel": ("code_panel", "CodePanelDemo"),
+    "ComplexityCard": ("complexity_card", "ComplexityCardDemo"),
+    "OpCounter": ("complexity_card", "OpCounterDemo"),
 }
 
 

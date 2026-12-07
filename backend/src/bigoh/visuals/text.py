@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from manim import NORMAL, Mobject, Text
+from manim import LEFT, NORMAL, Mobject, Text
 
 from bigoh.visuals import theme
 
@@ -40,8 +40,28 @@ def mono(
     return Text(s, font=theme.FONT_MONO, font_size=size, color=color)
 
 
-def fit(mob: Mobject, max_width: float) -> Mobject:
+def fit[M: Mobject](mob: M, max_width: float) -> M:
     """Shrink (never grow) a mobject to fit a width."""
     if mob.width > max_width:
         mob.scale_to_fit_width(max_width)
     return mob
+
+
+def sans_on_line(
+    s: str,
+    point: object,
+    *,
+    size: float = theme.TEXT_LABEL,
+    color: theme.ManimColor = theme.INK,
+) -> Text:
+    """A left-aligned sans label at `point`, positioned by baseline.
+
+    Manim's Text has no baseline, so words without tall or deep letters ("space")
+    would sit higher than others ("approach"). Every label is laid out with the
+    same "Hg" strut, which is then removed; the glyphs keep their positions.
+    """
+    strut = "Hg"
+    text = sans(s + strut, size=size, color=color)
+    text.move_to(point, aligned_edge=LEFT)  # pyright: ignore[reportArgumentType]
+    text.remove(*text.submobjects[-len(strut) :])
+    return text
