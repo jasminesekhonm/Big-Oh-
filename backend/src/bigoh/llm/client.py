@@ -4,7 +4,8 @@ replay recorded completions (tests/fixtures/llm/) and never call the API."""
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+import time
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Protocol, cast
@@ -80,42 +81,65 @@ class AnthropicLLM:
     """Streaming Messages API with adaptive thinking, structured output, a cached
     system prompt and server-side refusal fallbacks."""
 
-    def __init__(self, client: Any = None) -> None:
+    ATTEMPTS = 3
+    """A stream that drops mid-body (or a 5xx) isn't retried by the SDK: retry it here."""
+
+    def __init__(self, client: Any = None, sleep: Callable[[float], None] = time.sleep) -> None:
         if client is None:
             import anthropic
 
             client = anthropic.Anthropic()
         self.client = client
+        self.sleep = sleep
 
     def complete(self, request: Request) -> Completion:
         import anthropic
 
-        try:
-            with self.client.beta.messages.stream(
-                model=request.model,
-                max_tokens=request.max_tokens,
-                system=[
-                    {"type": "text", "text": request.system, "cache_control": {"type": "ephemeral"}}
-                ],
-                messages=request.messages,
-                thinking={"type": "adaptive"},
-                output_config={
-                    "effort": request.effort,
-                    "format": {"type": "json_schema", "schema": request.schema},
-                },
-                betas=[FALLBACK_BETA],
-                fallbacks="default",
-            ) as stream:
-                message = stream.get_final_message()
-        except anthropic.AuthenticationError as e:
-            raise LLMError("Claude rejected the credentials (ANTHROPIC_API_KEY)") from e
-        except anthropic.RateLimitError as e:
-            raise LLMError("Claude is rate limiting us; try again later") from e
-        except anthropic.APIStatusError as e:
-            raise LLMError(f"Claude API error {e.status_code}: {e.message}") from e
-        except anthropic.APIConnectionError as e:
-            raise LLMError(f"cannot reach the Claude API: {e}") from e
+        for attempt in range(1, self.ATTEMPTS + 1):
+            try:
+                return self._complete_once(request)
+            except (anthropic.APIConnectionError, anthropic.InternalServerError) as e:
+                if attempt == self.ATTEMPTS:
+                    raise _llm_error(e) from e
+                self.sleep(2.0 * 2 ** (attempt - 1))
+            except anthropic.APIError as e:
+                raise _llm_error(e) from e
+        raise AssertionError("unreachable")
+
+    def _complete_once(self, request: Request) -> Completion:
+        with self.client.beta.messages.stream(
+            model=request.model,
+            max_tokens=request.max_tokens,
+            system=[
+                {"type": "text", "text": request.system, "cache_control": {"type": "ephemeral"}}
+            ],
+            messages=request.messages,
+            thinking={"type": "adaptive"},
+            output_config={
+                "effort": request.effort,
+                "format": {"type": "json_schema", "schema": request.schema},
+            },
+            betas=[FALLBACK_BETA],
+            fallbacks="default",
+        ) as stream:
+            message = stream.get_final_message()
         return _completion(message)
+
+
+def _llm_error(e: Exception) -> LLMError:
+    import anthropic
+
+    match e:
+        case anthropic.AuthenticationError():
+            return LLMError("Claude rejected the credentials (ANTHROPIC_API_KEY)")
+        case anthropic.RateLimitError():
+            return LLMError("Claude is rate limiting us; try again later")
+        case anthropic.APIStatusError():
+            return LLMError(f"Claude API error {e.status_code}: {e.message}")
+        case anthropic.APIConnectionError():
+            return LLMError(f"cannot reach the Claude API: {e}")
+        case _:
+            return LLMError(f"Claude API error: {e}")
 
 
 def _completion(message: Any) -> Completion:

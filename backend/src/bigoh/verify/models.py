@@ -38,6 +38,7 @@ class ApproachReport(_Model):
 
 class TimingPoint(_Model):
     n: int
+    size: int | None = None  # the generated input's real size (generators may cap n)
     status: str
     seconds: float | None = None
 

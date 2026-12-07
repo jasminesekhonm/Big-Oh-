@@ -315,3 +315,39 @@ def test_recorded_plan_for_3_validates() -> None:
         "scalar",
     }
     assert len(lesson.example["s"]) <= 8
+
+
+class FlakyClient:
+    """Drops the stream mid-body `failures` times, then answers."""
+
+    def __init__(self, failures: int) -> None:
+        import anthropic
+        import httpx2
+
+        self.calls = 0
+        outer = self
+        drop = anthropic.APIConnectionError(
+            message="peer closed connection", request=httpx2.Request("POST", "https://x")
+        )
+
+        class _Messages:
+            def stream(self, **kw: Any) -> FakeStream:
+                outer.calls += 1
+                if outer.calls <= failures:
+                    raise drop
+                return FakeStream(FakeMessage())
+
+        self.beta = SimpleNamespace(messages=_Messages())
+
+
+def test_dropped_stream_is_retried() -> None:
+    client, waits = FlakyClient(failures=2), list[float]()
+    c = AnthropicLLM(client, sleep=waits.append).complete(REQ)
+    assert c.text == '{"a": 1}' and client.calls == 3 and waits == [2.0, 4.0]
+
+
+def test_retries_give_up_with_a_clear_error() -> None:
+    client = FlakyClient(failures=5)
+    with pytest.raises(LLMError, match="cannot reach the Claude API"):
+        AnthropicLLM(client, sleep=lambda _: None).complete(REQ)
+    assert client.calls == AnthropicLLM.ATTEMPTS

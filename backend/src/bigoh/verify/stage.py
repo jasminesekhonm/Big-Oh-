@@ -49,6 +49,7 @@ TIMING_TIMEOUT_S = 40.0
 TIMING_CALL_LIMIT_S = 8.0
 SLOPE_TOLERANCE = 0.5
 MIN_TIMING_S = 0.002
+MIN_SIZE_SPAN = 10  # fit a slope only over inputs whose sizes span at least 10x
 
 
 class VerifyError(RuntimeError):
@@ -257,8 +258,13 @@ def complexity_check(lesson: Lesson, rows: list[Any]) -> ComplexityCheck:
     k = len(lesson.approaches) - 1
     claimed = lesson.approaches[k].time.big_o
     points = [TimingPoint.model_validate(r) for r in rows if isinstance(r, dict)]
-    usable = [(p.n, p.seconds) for p in points if p.status == "ok" and p.seconds is not None]
-    expected = expected_slope(claimed)
+    usable = [
+        (p.size or p.n, p.seconds) for p in points if p.status == "ok" and p.seconds is not None
+    ]
+    sizes = [n for n, _ in usable]
+    if sizes and min(sizes) > 0 and max(sizes) / min(sizes) < MIN_SIZE_SPAN:
+        usable = []  # the generator caps the size (the problem's limits): nothing to fit
+    expected = expected_slope(claimed, min(sizes), max(sizes)) if usable else None
     measured = _fit_slope(usable)
     warning = None
     if any(p.status != "ok" for p in points):
@@ -281,16 +287,18 @@ def complexity_check(lesson: Lesson, rows: list[Any]) -> ComplexityCheck:
     )
 
 
-def expected_slope(big_o: str) -> float | None:
-    """d log T / d log n between 1e3 and 1e5 for a Big-O string; None if unknown/explosive."""
+def expected_slope(
+    big_o: str, n_lo: int = TIMING_SIZES[0], n_hi: int = TIMING_SIZES[-1]
+) -> float | None:
+    """d log T / d log n between n_lo and n_hi for a Big-O string; None if unknown/explosive."""
     g = growth_of(big_o)
-    if g is None:
+    if g is None or n_hi <= n_lo:
         return None
     try:
-        lo, hi = float(g(TIMING_SIZES[0])), float(g(TIMING_SIZES[-1]))
+        lo, hi = float(g(n_lo)), float(g(n_hi))
         if lo <= 0 or hi <= 0 or math.isinf(hi):
             return None
-        return math.log(hi / lo) / math.log(TIMING_SIZES[-1] / TIMING_SIZES[0])
+        return math.log(hi / lo) / math.log(n_hi / n_lo)
     except (OverflowError, ValueError, ZeroDivisionError):
         return None
 

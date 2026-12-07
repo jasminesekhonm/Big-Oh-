@@ -292,10 +292,25 @@ def time_approach(job: dict[str, Any], spec: dict[str, Any]) -> list[dict[str, A
                 status = r["status"]
                 break
             best = r["seconds"] if best is None else min(best, r["seconds"])
-        rows.append({"n": n, "status": status, "seconds": best})
+        rows.append({"n": n, "size": input_size(args), "status": status, "seconds": best})
         if status != "ok":
             break
     return rows
+
+
+def input_size(args: dict[str, Any]) -> int:
+    """The input's real size: its largest list or string (a grid counts its cells).
+
+    Generators keep to the problem's limits, so they may cap n: the timing fit uses
+    this, not n."""
+    size = 0
+    for v in args.values():
+        if isinstance(v, (list, str, dict)):
+            cells = (
+                sum(len(x) for x in v if isinstance(x, (list, str))) if isinstance(v, list) else 0
+            )
+            size = max(size, len(v), cells)
+    return size
 
 
 def main(argv: list[str]) -> int:

@@ -17,7 +17,7 @@ from bigoh.lesson import Lesson, TestSpec
 from bigoh.sandbox import DockerRunner
 from bigoh.verify.compare import equal
 from bigoh.verify.expected import expected_outputs
-from bigoh.verify.harness import from_list_node, from_tree, to_list_node, to_tree
+from bigoh.verify.harness import from_list_node, from_tree, input_size, to_list_node, to_tree
 from bigoh.verify.stage import complexity_check, expected_slope, judge, verify_lesson
 from tests.sandbox_support import IMAGE, LocalProcessRunner, docker
 
@@ -216,6 +216,27 @@ def test_complexity_warns_on_a_wrong_claim_only_when_measurable() -> None:
     assert complexity_check(les, tiny).warning is None
     slow = [{"n": 1000, "status": "ok", "seconds": 0.1}, {"n": 10000, "status": "timeout"}]
     assert "timeout at n=10000" in (complexity_check(les, slow).warning or "")
+
+
+def test_complexity_fits_real_input_sizes_not_n() -> None:
+    les = lesson("0121")  # claims O(n)
+    # The generator capped the input at 1000 (LeetCode's limit): flat times, no claim.
+    capped = [{"n": n, "size": 1000, "status": "ok", "seconds": 0.05} for n in (1e3, 1e4, 1e5)]
+    check = complexity_check(les, [{**p, "n": int(p["n"])} for p in capped])
+    assert check.warning is None and check.measured_slope is None
+    # Linear in the real size even though n ran further.
+    sized = [(1000, 1000, 0.01), (10000, 10000, 0.1), (100000, 50000, 0.5)]
+    rows = [{"n": n, "size": z, "status": "ok", "seconds": t} for n, z, t in sized]
+    check = complexity_check(les, rows)
+    assert check.warning is None
+    assert check.measured_slope == pytest.approx(1.0)  # pyright: ignore[reportUnknownMemberType]
+
+
+def test_input_size() -> None:
+    assert input_size({"nums": [1, 2, 3], "target": 9}) == 3
+    assert input_size({"text1": "abcd", "text2": "ab"}) == 4
+    assert input_size({"grid": [[1, 2, 3], [4, 5, 6]]}) == 6
+    assert input_size({"n": 40}) == 0
 
 
 # ---------------------------------------------------------------- harness end to end
