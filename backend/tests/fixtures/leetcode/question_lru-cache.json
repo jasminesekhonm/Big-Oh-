@@ -1,0 +1,22 @@
+{
+ "data": {
+  "question": {
+   "questionFrontendId": "146",
+   "title": "LRU Cache",
+   "titleSlug": "lru-cache",
+   "difficulty": "Medium",
+   "isPaidOnly": false,
+   "content": "<p>Placeholder statement for tests.</p>",
+   "exampleTestcases": "[\"LRUCache\",\"put\",\"get\"]\n[[2],[1,1],[1]]",
+   "metaData": "{\n  \"classname\": \"LRUCache\",\n  \"constructor\": {\n    \"params\": [\n      {\n        \"type\": \"integer\",\n        \"name\": \"capacity\"\n      }\n    ]\n  },\n  \"methods\": [\n    {\n      \"params\": [\n        {\n          \"type\": \"integer\",\n          \"name\": \"key\"\n        }\n      ],\n      \"name\": \"get\",\n      \"return\": {\n        \"type\": \"integer\"\n      }\n    }\n  ],\n  \"systemdesign\": true\n}",
+   "topicTags": [
+    {
+     "name": "Hash Table"
+    },
+    {
+     "name": "Design"
+    }
+   ]
+  }
+ }
+}

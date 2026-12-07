@@ -9,6 +9,7 @@ import typer
 
 from bigoh.compose.stub import scene_class_name, write_scene
 from bigoh.config import settings
+from bigoh.leetcode import LeetCodeClient, LeetCodeError, PremiumProblemError
 from bigoh.lesson import Lesson
 from bigoh.render import QUALITIES, Quality, RenderError, render_demo, render_lesson, render_scene
 from bigoh.sandbox import SandboxError, get_runner
@@ -21,6 +22,30 @@ app = typer.Typer(no_args_is_help=True, add_completion=False)
 @app.callback()
 def main() -> None:
     """Big Oh! pipeline tools."""
+
+
+@app.command()
+def fetch(
+    number: Annotated[int, typer.Argument(help="LeetCode problem number")],
+    out: Annotated[Path | None, typer.Option(help="problem.json path")] = None,
+    refresh: Annotated[bool, typer.Option(help="Ignore the cached details")] = False,
+) -> None:
+    """Fetch a problem's metadata and (private) statement → .bigoh/NNNN/problem.json."""
+    client = LeetCodeClient(settings().cache_dir / "leetcode")
+    try:
+        problem = client.fetch(number, refresh=refresh)
+    except PremiumProblemError as e:
+        typer.echo(f"{e}. Paste the problem instead (coming with the web app).", err=True)
+        raise typer.Exit(2) from e
+    except LeetCodeError as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(1) from e
+    if problem.design:
+        typer.echo(f"#{number} is a design problem; those arrive in M5.", err=True)
+    out = out or settings().work_dir / f"{number:04d}" / "problem.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(problem.model_dump_json(indent=1) + "\n")
+    typer.echo(out)
 
 
 @app.command()

@@ -1,0 +1,19 @@
+{
+ "data": {
+  "question": {
+   "questionFrontendId": "1999",
+   "title": "Some Premium Problem",
+   "titleSlug": "some-premium-problem",
+   "difficulty": "Medium",
+   "isPaidOnly": true,
+   "content": null,
+   "exampleTestcases": "3",
+   "metaData": "{\n  \"name\": \"f\",\n  \"params\": [\n    {\n      \"name\": \"n\",\n      \"type\": \"integer\"\n    }\n  ],\n  \"return\": {\n    \"type\": \"integer\"\n  }\n}",
+   "topicTags": [
+    {
+     "name": "Math"
+    }
+   ]
+  }
+ }
+}

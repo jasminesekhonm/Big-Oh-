@@ -1,0 +1,22 @@
+{
+ "data": {
+  "question": {
+   "questionFrontendId": "206",
+   "title": "Reverse Linked List",
+   "titleSlug": "reverse-linked-list",
+   "difficulty": "Easy",
+   "isPaidOnly": false,
+   "content": "<p>Placeholder statement for tests.</p>",
+   "exampleTestcases": "[1,2,3,4,5]\n[1,2]\n[]",
+   "metaData": "{\n  \"name\": \"reverseList\",\n  \"params\": [\n    {\n      \"name\": \"head\",\n      \"type\": \"ListNode\"\n    }\n  ],\n  \"return\": {\n    \"type\": \"ListNode\"\n  }\n}",
+   "topicTags": [
+    {
+     "name": "Linked List"
+    },
+    {
+     "name": "Recursion"
+    }
+   ]
+  }
+ }
+}

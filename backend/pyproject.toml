@@ -4,6 +4,7 @@ version = "0.0.0"
 description = "Animated algorithm explainers for LeetCode problems"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "httpx>=0.28,<1",
     "manim[typst]>=0.22.1,<0.23",
     "pydantic>=2.9,<3",
     "pydantic-settings>=2.6,<3",
