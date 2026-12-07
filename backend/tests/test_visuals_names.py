@@ -62,3 +62,14 @@ def test_no_primitive_shadows_manim_names() -> None:
         for name in sorted((own_methods | own_attrs) & reserved):
             clashes.append(f"{type(mob).__name__}.{name}")
     assert not clashes, f"shadow Manim names: {clashes}"
+
+
+def test_lesson_scene_does_not_shadow_scene_methods() -> None:
+    from manim import Scene
+
+    from bigoh.compose.scene import LessonScene
+
+    allowed = {"construct", "setup"}  # the methods a Scene subclass is meant to override
+    own = {n for n in vars(LessonScene) if not n.startswith("_")}
+    clashes = sorted((own & set(dir(Scene))) - allowed)
+    assert not clashes, f"LessonScene shadows Scene: {clashes}"

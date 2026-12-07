@@ -83,7 +83,7 @@ class _KeyedTable(VGroup):
     def _layout(self) -> None:
         for n, row in enumerate(self.rows):
             row.move_to(self._slot(n))
-        self.empty.move_to(self._slot(0))
+        self.empty.move_to(self._probe_slot(0))  # under the miss probe, which covers it
         self.probe.move_to(self._probe_slot(len(self.rows)))
 
     def _find(self, key: Value) -> int | None:

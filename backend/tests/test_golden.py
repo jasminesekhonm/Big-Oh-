@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from bigoh.demo_render import render_demo
+from bigoh.render import render_demo
 from bigoh.visuals.demos import DEMOS
 
 GOLDEN = Path(__file__).parent / "golden"
