@@ -87,6 +87,8 @@ class Pipeline:
     models: Models
     work_dir: Path
     say: Callable[[str], None] = print
+    on_stage: Callable[[str], None] | None = None
+    """Called with each stage name (fetch, plan, verify, trace, render) as it starts."""
 
     def make(
         self, number: int, *, quality: Quality = "low", replan: bool = False, render: bool = True
@@ -228,6 +230,8 @@ class Pipeline:
     @contextmanager
     def _stage(self, log: JobLog, name: str) -> Generator[None]:
         self.say(f"{name}…")
+        if self.on_stage is not None:
+            self.on_stage(name)
         start = time.monotonic()
         try:
             yield

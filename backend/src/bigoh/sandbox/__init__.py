@@ -15,7 +15,7 @@ from bigoh.sandbox.docker import DockerRunner
 def get_runner(cfg: Settings | None = None) -> SandboxRunner:
     cfg = cfg or settings()
     if cfg.sandbox_backend == "docker":
-        return DockerRunner(docker=cfg.docker_bin)
+        return DockerRunner(docker=cfg.docker_bin, workdir_root=cfg.sandbox_workdir_root)
     raise NotImplementedError("the hosted sandbox runner is chosen at deploy time (M6)")
 
 
