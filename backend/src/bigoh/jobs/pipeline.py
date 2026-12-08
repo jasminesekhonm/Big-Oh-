@@ -101,7 +101,10 @@ class Pipeline:
                 problem = self.leetcode.fetch(number)
                 _write(job / "problem.json", problem.model_dump_json(indent=1))
                 if problem.design or problem.signature is None:
-                    raise PipelineError(f"#{number} is a design problem; those arrive in M5")
+                    raise PipelineError(
+                        f"#{number} is a class-design problem (like LRU Cache); "
+                        "those aren't supported yet"
+                    )
 
             lesson_path = job / "lesson.json"
             with self._stage(log, "plan"):

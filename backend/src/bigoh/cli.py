@@ -199,6 +199,17 @@ def import_lessons(
     typer.echo(f"imported {added} lesson(s), skipped {skipped}")
 
 
+@app.command()
+def openapi() -> None:
+    """Print the API's OpenAPI schema (apps/web generates its types from it)."""
+    from sqlalchemy.orm import sessionmaker
+
+    from bigoh.api.app import create_app
+
+    api = create_app(factory=sessionmaker(), enqueue=lambda _job_id: None)
+    typer.echo(json.dumps(api.openapi(), indent=1))
+
+
 @app.command("ensure-bucket")
 def ensure_bucket() -> None:
     """Create the storage bucket if it's missing (S3-compatible storage only)."""

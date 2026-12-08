@@ -3,15 +3,23 @@ generated from. Only public data: never LeetCode's statement, never internal pat
 
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Any, Literal
+from datetime import UTC, datetime
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from bigoh.db import LessonRow, ProblemRow, RenderRow, Stage
 from bigoh.db.models import JobRow
 
 Quality = Literal["low", "medium", "high"]
+
+
+def _utc(t: datetime) -> datetime:
+    """Times are stored in UTC; SQLite drops the zone, so say so explicitly."""
+    return t.replace(tzinfo=UTC) if t.tzinfo is None else t.astimezone(UTC)
+
+
+UtcDatetime = Annotated[datetime, AfterValidator(_utc)]
 
 
 class _Out(BaseModel):
@@ -54,7 +62,7 @@ class RenderOut(_Out):
     vtt_url: str | None
     chapters: list[Chapter]
     duration_s: float
-    created_at: datetime
+    created_at: UtcDatetime
 
     @classmethod
     def of(cls, row: RenderRow | None) -> RenderOut | None:
@@ -67,13 +75,14 @@ class JobOut(_Out):
     quality: str
     stage: Stage
     error: str | None
+    failed_stage: Stage | None
     cached: bool
     timings: dict[str, float]
     tokens: dict[str, int]
     cost_usd: float | None
     render: RenderOut | None = None
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
 
     @classmethod
     def of(cls, job: JobRow, render: RenderRow | None) -> JobOut:

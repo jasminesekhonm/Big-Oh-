@@ -46,6 +46,8 @@ def test_a_job_is_queued_then_shared(h: Harness) -> None:
     again = h.client.post("/api/jobs", json={"problem": 1, "options": {"quality": "low"}}).json()
     assert again["id"] == job["id"] and h.queued == [job["id"]]
     assert h.client.get(f"/api/jobs/{job['id']}").json()["stage"] == "queued"
+    # Browsers parse a zone-less time as local time: always send UTC explicitly.
+    assert job["created_at"].endswith(("Z", "+00:00"))
 
 
 @pytest.mark.parametrize(
@@ -144,3 +146,13 @@ def test_openapi_is_served_for_the_frontend_types(h: Harness) -> None:
         "/api/problems/{problem_id}",
     } <= set(spec["paths"])
     assert "JobOut" in spec["components"]["schemas"]
+
+
+def test_openapi_cli_prints_the_schema_without_a_server() -> None:
+    from typer.testing import CliRunner
+
+    from bigoh.cli import app
+
+    result = CliRunner().invoke(app, ["openapi"])
+    assert result.exit_code == 0, result.output
+    assert "/api/jobs/{job_id}/events" in json.loads(result.output)["paths"]

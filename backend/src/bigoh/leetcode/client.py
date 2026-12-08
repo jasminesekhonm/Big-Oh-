@@ -53,7 +53,7 @@ class PremiumProblemError(LeetCodeError):
     """The statement is behind LeetCode Premium; the UI offers "paste the problem"."""
 
     def __init__(self, problem: Problem) -> None:
-        super().__init__(f"#{problem.id} {problem.title} is a premium problem")
+        super().__init__(f"#{problem.id} {problem.title} is a premium problem, so we can't read it")
         self.problem = problem
 
 

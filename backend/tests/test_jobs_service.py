@@ -109,6 +109,7 @@ def test_a_failure_is_reported_with_cost_so_far(tmp_path: Path, factory: Factory
         job = s.get(JobRow, job_id)
         assert job is not None and job.stage == Stage.failed
         assert job.error == "beats still don't match the trace:"
+        assert job.failed_stage == Stage.planning  # the fake fails after on_stage("plan")
         assert job.cost_usd == pytest.approx(0.05) and job.timings == {"fetch": 0.1}
         assert s.scalars(select(RenderRow)).first() is None
 

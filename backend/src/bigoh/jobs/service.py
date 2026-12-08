@@ -198,7 +198,10 @@ def run_job(
         render_id = publish(problem_dir, Path(log.video), log, quality, storage, factory)
     except Exception as e:
         fields = _log_fields(_read_json(problem_dir / "job.json") or {})
-        _set(factory, job_id, stage=Stage.failed, error=_public_error(e), **fields)
+        with session(factory) as s:
+            row = s.get(JobRow, job_id)
+            at = row.stage if row is not None else None
+        _set(factory, job_id, stage=Stage.failed, failed_stage=at, error=_public_error(e), **fields)
         return
     _set(factory, job_id, stage=Stage.done, render_id=render_id)
     _tidy(problem_dir)

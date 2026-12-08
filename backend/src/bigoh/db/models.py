@@ -11,7 +11,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any, ClassVar
 
-from sqlalchemy import JSON, Enum, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy import JSON, DateTime, Enum, ForeignKey, Index, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -24,7 +24,11 @@ def new_id() -> str:
 
 
 class Base(DeclarativeBase):
-    type_annotation_map: ClassVar[dict[Any, Any]] = {dict[str, Any]: JSON, list[Any]: JSON}
+    type_annotation_map: ClassVar[dict[Any, Any]] = {
+        dict[str, Any]: JSON,
+        list[Any]: JSON,
+        datetime: DateTime(timezone=True),  # always UTC
+    }
 
 
 class Stage(enum.StrEnum):
@@ -109,6 +113,10 @@ class JobRow(Base):
     """Plan again even if a verified lesson exists (regenerate)."""
     stage: Mapped[Stage] = mapped_column(Enum(Stage, native_enum=False, length=20))
     error: Mapped[str | None] = mapped_column(Text, default=None)
+    failed_stage: Mapped[Stage | None] = mapped_column(
+        Enum(Stage, native_enum=False, length=20), default=None
+    )
+    """The stage a failed job was in when it failed."""
     timings: Mapped[dict[str, Any]] = mapped_column(default=dict)
     tokens: Mapped[dict[str, Any]] = mapped_column(default=dict)
     cost_usd: Mapped[float | None] = mapped_column(default=None)

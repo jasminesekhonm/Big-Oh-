@@ -1,7 +1,7 @@
 # Big Oh!, the whole app on one machine: docker compose up --build
 #
 #   API      http://localhost:8000/api/docs
-#   web      http://localhost:3000          (apps/web, added with the frontend)
+#   web      http://localhost:3000
 #   storage  http://localhost:8333/bigoh/   (S3 API; videos are public-read)
 #
 # Needs ANTHROPIC_API_KEY in the environment or in .env beside this file.
@@ -26,7 +26,7 @@ x-app: &app
     STORAGE_SECRET_ACCESS_KEY: bigoh-secret
     STORAGE_REGION: us-east-1
     PUBLIC_VIDEO_BASE_URL: http://localhost:8333/bigoh
-    CORS_ORIGINS: '["http://localhost:3000"]'
+    CORS_ORIGINS: '["http://localhost:${WEB_PORT:-3000}"]'
   depends_on:
     postgres: { condition: service_healthy }
     redis: { condition: service_healthy }
@@ -66,6 +66,19 @@ services:
       redis: { condition: service_healthy }
       storage-setup: { condition: service_completed_successfully }
       sandbox-image: { condition: service_completed_successfully }
+
+  web:
+    image: bigoh-web:latest
+    build:
+      context: apps/web
+      args:
+        # Where browsers reach the API. Change it with API_PORT, or behind a proxy.
+        NEXT_PUBLIC_API_URL: http://localhost:${API_PORT:-8000}
+    environment:
+      API_URL: http://api:8000 # server components, inside the compose network
+    ports: ["${WEB_PORT:-3000}:3000"]
+    depends_on:
+      api: { condition: service_healthy }
 
   # Builds the sandbox image the worker runs untrusted code in, then exits.
   sandbox-image:
