@@ -66,7 +66,7 @@ async function ProblemView({ id }: { id: string }) {
             rel="noreferrer"
             className="self-start text-sm text-data underline underline-offset-4"
           >
-            Read the full statement on LeetCode ↗
+            Check the problem on LeetCode ↗
           </a>
           {problem.tags.length > 0 && (
             <ul className="flex flex-wrap gap-1.5">
