@@ -4,3 +4,5 @@ media/
 .DS_Store
 CLAUDE.md
 local/
+docs/images/site-progress.png
+docs/images/site-failed.png
