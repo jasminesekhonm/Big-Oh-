@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from datetime import UTC, datetime
 from pathlib import Path
@@ -167,6 +168,63 @@ def _pipeline(record: Path | None, prefix: str) -> Pipeline:
         work_dir=cfg.work_dir,
         say=lambda m: typer.echo(m, err=True),
     )
+
+
+@app.command("import-lessons")
+def import_lessons(
+    root: Annotated[Path, typer.Argument(help="A work dir with NNNN/{problem,lesson,verify}.json")],
+) -> None:
+    """Load lessons that passed `bigoh verify` into the database, so web jobs reuse them."""
+    from bigoh.db import session
+    from bigoh.jobs.service import import_lesson
+
+    added = skipped = 0
+    for d in sorted(p for p in root.iterdir() if p.is_dir() and p.name.isdigit()):
+        files = [d / "problem.json", d / "lesson.json", d / "verify.json"]
+        if not all(f.exists() for f in files):
+            continue
+        if not json.loads(files[2].read_text()).get("passed"):
+            typer.echo(f"#{int(d.name)}: not verified, skipped", err=True)
+            skipped += 1
+            continue
+        try:
+            problem = Problem.model_validate_json(files[0].read_text())
+            lesson = Lesson.model_validate_json(files[1].read_text())
+        except ValueError as e:
+            typer.echo(f"#{int(d.name)}: invalid ({str(e).splitlines()[0]}), skipped", err=True)
+            skipped += 1
+            continue
+        with session() as s:
+            added += import_lesson(s, problem, lesson)
+    typer.echo(f"imported {added} lesson(s), skipped {skipped}")
+
+
+@app.command()
+def openapi() -> None:
+    """Print the API's OpenAPI schema (apps/web generates its types from it)."""
+    from sqlalchemy.orm import sessionmaker
+
+    from bigoh.api.app import create_app
+
+    api = create_app(factory=sessionmaker(), enqueue=lambda _job_id: None)
+    typer.echo(json.dumps(api.openapi(), indent=1))
+
+
+@app.command("ensure-bucket")
+def ensure_bucket() -> None:
+    """Create the storage bucket if it's missing (S3-compatible storage only)."""
+    from bigoh.storage import S3Storage, StorageError, get_storage
+
+    store = get_storage()
+    if not isinstance(store, S3Storage):
+        typer.echo("no STORAGE_ENDPOINT set: files go to the local media directory")
+        return
+    try:
+        created = store.ensure_bucket()
+    except StorageError as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(1) from e
+    typer.echo(f"bucket {store.bucket}: {'created' if created else 'exists'}")
 
 
 @app.command()

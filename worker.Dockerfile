@@ -4,6 +4,7 @@
 #
 #   docker build -f worker.Dockerfile -t bigoh-worker .
 #   docker build -f worker.Dockerfile --target test -t bigoh-test .   # pytest, goldens
+#   docker build -f worker.Dockerfile --target service -t bigoh-service .  # API + job worker
 
 ARG PYTHON_IMAGE=python:3.12-slim-bookworm
 
@@ -53,7 +54,18 @@ USER 1000:1000
 WORKDIR /src
 CMD ["pytest", "-q"]
 
-# ---- worker (default target)
+# ---- service: the API and the arq job worker (docker compose). Never a sandbox: it
+# orchestrates. It holds secrets (the Claude key) and starts sandbox containers of the
+# worker image through the Docker socket, so generated code never runs in it.
+FROM runtime AS service
+COPY --from=docker:27-cli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=build /opt/venv /opt/venv
+USER 1000:1000
+WORKDIR /srv
+EXPOSE 8000
+CMD ["uvicorn", "bigoh.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+# ---- worker (default target): the sandbox image
 FROM runtime AS worker
 COPY --from=build /opt/venv /opt/venv
 USER 1000:1000

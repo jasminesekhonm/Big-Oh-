@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+/* The same tokens as backend/src/bigoh/visuals/theme.py: a color means the same thing
+   on the page as in the video. */
+@theme {
+  --color-bg: #0f1117;
+  --color-surface: #1a1e27;
+  --color-outline: #3a4150;
+  --color-ink: #e8e6e3;
+  --color-muted: #9aa1ad; /* theme MUTED (#6B7280) lifted for AA contrast on small text */
+  --color-data: #5aa9f2;
+  --color-active: #f5c542;
+  --color-good: #4cc38a;
+  --color-bad: #f0625a;
+  --color-accent: #2ec4b6;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-active) 35%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-active);
+  outline-offset: 2px;
+}

@@ -1,0 +1,145 @@
+# Big Oh!, the whole app on one machine: docker compose up --build
+#
+#   API      http://localhost:8000/api/docs
+#   web      http://localhost:3000
+#   storage  http://localhost:8333/bigoh/   (S3 API; videos are public-read)
+#
+# Needs ANTHROPIC_API_KEY in the environment or in .env beside this file.
+#
+# The worker starts sandbox containers (image bigoh-worker) through the host's Docker
+# socket. Sandboxes are siblings of the worker, so the directory they mount must have
+# the same absolute path in the worker and on the host: that is BIGOH_DATA below.
+# Holding the socket is root-equivalent on the host. This file is for local use and a
+# single VPS; the hosted sandbox runner replaces it in production (M6).
+#
+# On Linux, set DOCKER_GID to the host's docker group (getent group docker | cut -d: -f3)
+# and make BIGOH_DATA writable by uid 1000. Docker Desktop needs neither.
+
+x-app: &app
+  image: bigoh-service:latest
+  environment: &app-env
+    DATABASE_URL: postgresql+psycopg://bigoh:bigoh@postgres:5432/bigoh
+    REDIS_URL: redis://redis:6379
+    STORAGE_ENDPOINT: http://s3:8333
+    STORAGE_BUCKET: bigoh
+    STORAGE_ACCESS_KEY_ID: bigoh
+    STORAGE_SECRET_ACCESS_KEY: bigoh-secret
+    STORAGE_REGION: us-east-1
+    PUBLIC_VIDEO_BASE_URL: http://localhost:8333/bigoh
+    CORS_ORIGINS: '["http://localhost:${WEB_PORT:-3000}"]'
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    storage-setup: { condition: service_completed_successfully }
+
+services:
+  api:
+    <<: *app
+    build: { context: ., dockerfile: worker.Dockerfile, target: service }
+    environment:
+      <<: *app-env
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+    ports: ["${API_PORT:-8000}:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 5s
+      retries: 20
+
+  worker:
+    <<: *app
+    build: { context: ., dockerfile: worker.Dockerfile, target: service }
+    command: ["arq", "bigoh.jobs.worker.WorkerSettings"]
+    environment:
+      <<: *app-env
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      SANDBOX_IMAGE: bigoh-worker:latest
+      JOBS_DIR: ${BIGOH_DATA:-${PWD}/.bigoh/compose}/jobs
+      SANDBOX_WORKDIR_ROOT: ${BIGOH_DATA:-${PWD}/.bigoh/compose}/sandbox
+      CACHE_DIR: ${BIGOH_DATA:-${PWD}/.bigoh/compose}/cache
+      WORKER_MAX_JOBS: "2"
+    group_add: ["${DOCKER_GID:-0}"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${BIGOH_DATA:-${PWD}/.bigoh/compose}:${BIGOH_DATA:-${PWD}/.bigoh/compose}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      storage-setup: { condition: service_completed_successfully }
+      sandbox-image: { condition: service_completed_successfully }
+
+  web:
+    image: bigoh-web:latest
+    build:
+      context: apps/web
+      args:
+        # Where browsers reach the API. Change it with API_PORT, or behind a proxy.
+        NEXT_PUBLIC_API_URL: http://localhost:${API_PORT:-8000}
+    environment:
+      API_URL: http://api:8000 # server components, inside the compose network
+    ports: ["${WEB_PORT:-3000}:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+
+  # Builds the sandbox image the worker runs untrusted code in, then exits.
+  sandbox-image:
+    image: bigoh-worker:latest
+    build: { context: ., dockerfile: worker.Dockerfile, target: worker }
+    command: ["true"]
+    entrypoint: []
+    network_mode: none
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: bigoh
+      POSTGRES_PASSWORD: bigoh
+      POSTGRES_DB: bigoh
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bigoh"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+
+  # S3-compatible storage standing in for R2. (MinIO no longer publishes images.)
+  s3:
+    image: chrislusf/seaweedfs:4.56
+    command: ["server", "-dir=/data", "-s3", "-s3.config=/etc/seaweedfs/s3.json"]
+    configs:
+      - source: s3-identities
+        target: /etc/seaweedfs/s3.json
+    ports: ["8333:8333"]
+    volumes: [s3:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/healthz || exit 1"]
+      interval: 2s
+      retries: 60
+
+  # Creates the bucket, then exits.
+  storage-setup:
+    image: bigoh-service:latest
+    command: ["bigoh", "ensure-bucket"]
+    environment: *app-env
+    depends_on:
+      s3: { condition: service_healthy }
+
+configs:
+  s3-identities:
+    # The app's key can write; anyone can read (videos are public, as behind the CDN).
+    content: |
+      {"identities": [
+        {"name": "bigoh",
+         "credentials": [{"accessKey": "bigoh", "secretKey": "bigoh-secret"}],
+         "actions": ["Admin", "Read", "Write", "List", "Tagging"]},
+        {"name": "anonymous", "actions": ["Read"]}
+      ]}
+
+volumes:
+  postgres:
+  s3:

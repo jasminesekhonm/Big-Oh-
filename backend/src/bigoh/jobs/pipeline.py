@@ -87,6 +87,8 @@ class Pipeline:
     models: Models
     work_dir: Path
     say: Callable[[str], None] = print
+    on_stage: Callable[[str], None] | None = None
+    """Called with each stage name (fetch, plan, verify, trace, render) as it starts."""
 
     def make(
         self, number: int, *, quality: Quality = "low", replan: bool = False, render: bool = True
@@ -99,7 +101,10 @@ class Pipeline:
                 problem = self.leetcode.fetch(number)
                 _write(job / "problem.json", problem.model_dump_json(indent=1))
                 if problem.design or problem.signature is None:
-                    raise PipelineError(f"#{number} is a design problem; those arrive in M5")
+                    raise PipelineError(
+                        f"#{number} is a class-design problem (like LRU Cache); "
+                        "those aren't supported yet"
+                    )
 
             lesson_path = job / "lesson.json"
             with self._stage(log, "plan"):
@@ -228,6 +233,8 @@ class Pipeline:
     @contextmanager
     def _stage(self, log: JobLog, name: str) -> Generator[None]:
         self.say(f"{name}…")
+        if self.on_stage is not None:
+            self.on_stage(name)
         start = time.monotonic()
         try:
             yield
